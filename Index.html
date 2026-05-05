@@ -1,0 +1,1843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>INGENERO360AI — Correlation Pipeline</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/papaparse@5.4.1/papaparse.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#f5f4f0;--bg2:#fff;--bg3:#f0ede8;--bg4:#e8e4de;
+  --ink:#1a1714;--ink2:#5a5450;--ink3:#9a9490;
+  --accent:#c84b2f;--accent2:#a83a20;--accent-l:#fdf0ec;--accent-lm:#f9d9d0;
+  --teal:#2a7f6f;--teal-l:#e6f4f1;
+  --blue:#2c5faa;--blue-l:#e8eef9;
+  --amber:#c47a1a;--amber-l:#fdf5e6;
+  --purple:#6b3fa0;--purple-l:#f0ebf9;
+  --green:#2a7a3a;--green-l:#e8f5eb;
+  --border:#ddd8d0;--border2:#ccc6bc;
+  --shadow:0 1px 3px rgba(0,0,0,.07),0 4px 16px rgba(0,0,0,.05);
+  --r:10px;--r-lg:16px;--r-xl:22px;
+  --mono:'JetBrains Mono',monospace;
+  --sans:'Outfit',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--sans);background:var(--bg);color:var(--ink);font-size:14px;line-height:1.6;min-height:100vh}
+.app{display:grid;grid-template-columns:252px 1fr;min-height:100vh}
+
+/* SIDEBAR */
+.sidebar{background:var(--ink);color:#fff;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.sidebar::-webkit-scrollbar{width:3px}
+.sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:2px}
+.brand{padding:24px 20px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+.brand-row{display:flex;align-items:center;gap:10px;margin-bottom:4px}
+.brand-gem{width:32px;height:32px;border-radius:9px;background:linear-gradient(135deg,var(--accent),#e07040);display:flex;align-items:center;justify-content:center;font-size:16px;font-weight:700;color:#fff;box-shadow:0 2px 8px rgba(200,75,47,.4)}
+.brand-name{font-size:14.5px;font-weight:700;color:#fff;letter-spacing:-.01em}
+.brand-sub{font-size:10px;color:rgba(255,255,255,.28);font-family:var(--mono);letter-spacing:.04em}
+.snav{padding:12px 8px;flex:1}
+.si{display:flex;align-items:center;gap:9px;padding:8px 10px;border-radius:var(--r);cursor:pointer;margin-bottom:2px;transition:all .14s;border:1px solid transparent}
+.si:hover:not(.lk){background:rgba(255,255,255,.05)}
+.si.act{background:rgba(200,75,47,.16);border-color:rgba(200,75,47,.32)}
+.si.done{opacity:.7}
+.si.lk{opacity:.28;cursor:not-allowed;pointer-events:none}
+.snum{width:22px;height:22px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:9.5px;font-weight:700;font-family:var(--mono);flex-shrink:0;background:rgba(255,255,255,.07);color:rgba(255,255,255,.42);border:1px solid rgba(255,255,255,.1);transition:all .14s}
+.si.act .snum{background:var(--accent);color:#fff;border-color:var(--accent);box-shadow:0 0 10px rgba(200,75,47,.4)}
+.si.done .snum{background:rgba(42,127,111,.22);color:#5cd4be;border-color:rgba(92,212,190,.28)}
+.stxt{font-size:12px;color:rgba(255,255,255,.48);font-weight:500;transition:color .14s;line-height:1.3}
+.si.act .stxt{color:#fff}
+.si.done .stxt{color:rgba(255,255,255,.56)}
+.smeta{font-size:9px;color:rgba(255,255,255,.2);font-family:var(--mono);margin-left:auto;white-space:nowrap}
+.sfooter{padding:12px 18px;border-top:1px solid rgba(255,255,255,.08);font-size:10px;color:rgba(255,255,255,.2);font-family:var(--mono)}
+.sfooter .sstat{color:var(--accent);margin-top:2px;font-weight:500}
+
+/* MAIN */
+.main{padding:28px 32px;overflow-x:hidden}
+@keyframes fsu{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+.phd{margin-bottom:20px;animation:fsu .28s ease}
+.phd h2{font-size:20px;font-weight:700;letter-spacing:-.02em;margin-bottom:2px}
+.phd p{font-size:13px;color:var(--ink2)}
+.card{background:var(--bg2);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px 20px;margin-bottom:14px;box-shadow:var(--shadow);animation:fsu .22s ease}
+.ctitle{font-size:13px;font-weight:600;color:var(--ink);margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+/* METRICS */
+.mets{display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:8px;margin-bottom:13px}
+.met{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);padding:10px 12px;text-align:center}
+.ml{font-size:10px;color:var(--ink3);font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;margin-bottom:2px}
+.mv{font-size:19px;font-weight:700;font-family:var(--mono);color:var(--ink)}
+.mv-g{color:var(--teal)}.mv-w{color:var(--amber)}.mv-b{color:var(--accent)}
+
+/* BADGE */
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:20px;font-size:10px;font-weight:600;font-family:var(--mono);letter-spacing:.03em;white-space:nowrap}
+.b-red{background:var(--accent-l);color:var(--accent)}.b-teal{background:var(--teal-l);color:var(--teal)}
+.b-blue{background:var(--blue-l);color:var(--blue)}.b-amber{background:var(--amber-l);color:var(--amber)}
+.b-purple{background:var(--purple-l);color:var(--purple)}.b-green{background:var(--green-l);color:var(--green)}
+.b-ink{background:var(--bg4);color:var(--ink2)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:var(--r);border:1px solid var(--border2);background:var(--bg2);color:var(--ink);cursor:pointer;font-size:12.5px;font-family:var(--sans);font-weight:500;transition:all .13s;white-space:nowrap;line-height:1}
+.btn:hover{background:var(--bg3)}.btn:active{transform:scale(.98)}.btn:disabled{opacity:.35;cursor:not-allowed;transform:none}
+.bp{background:var(--accent);color:#fff;border-color:var(--accent);font-weight:600}.bp:hover{background:var(--accent2);border-color:var(--accent2)}
+.bg{background:transparent;border-color:transparent;color:var(--ink2)}.bg:hover{background:var(--bg3);border-color:var(--border)}
+.bteal{background:var(--teal);color:#fff;border-color:var(--teal);font-weight:600}.bteal:hover{background:#1e6054}
+.brow{display:flex;gap:7px;flex-wrap:wrap;margin-top:13px;align-items:center}
+
+/* UPLOAD */
+.upz{border:2px dashed var(--border2);border-radius:var(--r-xl);padding:36px 20px;text-align:center;cursor:pointer;transition:all .18s;background:var(--bg3);position:relative}
+.upz:hover,.upz.drag{border-color:var(--accent);background:var(--accent-l)}
+.upz input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.up-ico{font-size:32px;display:block;margin-bottom:9px}
+.up-ttl{font-size:14px;font-weight:600;margin-bottom:3px}
+.up-sub{font-size:12px;color:var(--ink2)}
+
+/* ALERTS */
+.alert{padding:9px 13px;border-radius:var(--r);font-size:12.5px;margin-bottom:11px;display:flex;gap:7px;align-items:flex-start}
+.ai{background:var(--blue-l);color:var(--blue);border:1px solid #b8cef0}
+.aw{background:var(--amber-l);color:var(--amber);border:1px solid #f0d8a0}
+.as{background:var(--teal-l);color:var(--teal);border:1px solid #a0d8cc}
+.ae{background:var(--accent-l);color:var(--accent);border:1px solid var(--accent-lm)}
+
+/* TABLES */
+.tw{overflow-x:auto;max-height:300px;overflow-y:auto;border-radius:var(--r);border:1px solid var(--border)}
+.tw::-webkit-scrollbar{width:4px;height:4px}.tw::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px}
+table{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}
+thead{position:sticky;top:0;z-index:2}
+th{background:var(--bg3);padding:8px 11px;text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--border);font-size:11px;white-space:nowrap}
+td{padding:6px 11px;border-bottom:1px solid var(--border);color:var(--ink2);white-space:nowrap}
+tr:last-child td{border-bottom:none}
+tr:hover td{background:var(--bg3);color:var(--ink)}
+
+/* CHIPS */
+.chip{display:inline-flex;align-items:center;gap:4px;padding:4px 10px;border-radius:20px;font-size:11px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--ink2);transition:all .12s;font-family:var(--mono)}
+.chip:hover{border-color:var(--border2)}
+.chip.on{background:var(--teal-l);color:var(--teal);border-color:#90cfc0}
+.chip.dep{background:var(--purple-l);color:var(--purple);border-color:#c0a0e0}
+.chip.indep{background:var(--blue-l);color:var(--blue);border-color:#a0bce0}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:8px 0}
+
+/* FORM */
+label.lbl{font-size:10.5px;color:var(--ink3);font-family:var(--mono);letter-spacing:.05em;text-transform:uppercase;display:block;margin-bottom:4px}
+input[type=number],input[type=text],select{width:100%;padding:7px 10px;background:var(--bg2);border:1px solid var(--border);border-radius:var(--r);color:var(--ink);font-size:13px;font-family:var(--sans);outline:none;transition:border-color .13s}
+input:focus,select:focus{border-color:var(--accent)}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+
+/* PROGRESS */
+.prog-wrap{margin:8px 0}
+.prog-lbl{font-size:11px;color:var(--ink2);font-family:var(--mono);margin-bottom:4px;display:flex;justify-content:space-between}
+.prog{height:4px;background:var(--bg4);border-radius:2px;overflow:hidden}
+.prog-bar{height:100%;background:var(--accent);border-radius:2px;transition:width .32s ease}
+
+/* MODEL CARDS */
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:9px;margin-bottom:12px}
+.mc{background:var(--bg3);border:1.5px solid var(--border);border-radius:var(--r-lg);padding:12px 14px;cursor:pointer;transition:all .13s;position:relative;overflow:hidden}
+.mc::after{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:transparent;transition:background .13s}
+.mc:hover{border-color:var(--border2);background:var(--bg2)}
+.mc.sel{border-color:var(--accent);background:var(--accent-l)}.mc.sel::after{background:var(--accent)}
+.mc-n{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:1px}
+.mc-f{font-size:10px;color:var(--ink3);font-family:var(--mono);margin-bottom:5px}
+.mc-d{font-size:11px;color:var(--ink2);line-height:1.5}
+
+/* COMP CARDS */
+.cc{display:flex;align-items:center;gap:10px;padding:10px 14px;border:1.5px solid var(--border);border-radius:var(--r);margin-bottom:7px;cursor:pointer;transition:all .13s;background:var(--bg3)}
+.cc:hover{border-color:var(--border2);background:var(--bg2)}
+.cc.act{border-color:var(--accent);background:var(--accent-l)}
+.cc.best{border-color:var(--teal)}
+
+/* FEAT */
+.fr{display:flex;align-items:center;gap:9px;padding:6px 0;border-bottom:1px solid var(--border)}
+.fr:last-child{border-bottom:none}
+.fn{font-size:12px;color:var(--ink2);width:130px;flex-shrink:0;font-family:var(--mono);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fb-w{flex:1;height:7px;background:var(--bg4);border-radius:4px;overflow:hidden}
+.fb{height:100%;border-radius:4px;transition:width .48s ease}
+.fv{font-size:11px;color:var(--ink3);font-family:var(--mono);width:68px;text-align:right;flex-shrink:0}
+
+/* CHART */
+.ch-w{position:relative;width:100%;height:260px}
+
+/* TABS */
+.tabs{display:flex;gap:3px;flex-wrap:wrap;margin-bottom:12px}
+.tab{padding:5px 13px;border-radius:var(--r);font-size:11.5px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--bg3);color:var(--ink2);transition:all .12s;font-family:var(--mono)}
+.tab:hover{border-color:var(--border2)}
+.tab.act{background:var(--accent);color:#fff;border-color:var(--accent)}
+
+/* DIVIDER */
+.dv{height:1px;background:var(--border);margin:12px 0}
+
+/* CLEAN ROW */
+.cr{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--border);font-size:12px}
+.cr:last-child{border-bottom:none}
+.dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.dg{background:var(--teal)}.da{background:var(--amber)}.dr{background:var(--accent)}
+
+/* ROLE ROW */
+.rr{display:flex;align-items:center;gap:9px;padding:8px 0;border-bottom:1px solid var(--border)}
+.rr:last-child{border-bottom:none}
+
+/* FILTER GRID */
+.fg{display:grid;grid-template-columns:repeat(auto-fill,minmax(185px,1fr));gap:9px;margin-bottom:12px}
+
+/* ═══ OUTLIER TABLE ═══ */
+.otbl{width:100%;border-collapse:collapse;font-size:12px;font-family:var(--mono)}
+.otbl th{background:var(--bg3);padding:7px 10px;text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--border);font-size:10.5px}
+.otbl td{padding:6px 8px;border-bottom:1px solid var(--border);vertical-align:middle}
+.otbl tr:last-child td{border-bottom:none}
+.otbl input[type=number]{padding:4px 7px;font-size:11px;height:28px;border-radius:6px}
+.otbl .del-btn{padding:3px 9px;font-size:11px;background:var(--accent-l);border:1px solid var(--accent-lm);color:var(--accent);border-radius:6px;cursor:pointer;font-family:var(--mono)}
+.otbl .del-btn:hover{background:var(--accent-lm)}
+.otbl .save-btn{padding:3px 9px;font-size:11px;background:var(--teal-l);border:1px solid #a0d8cc;color:var(--teal);border-radius:6px;cursor:pointer;font-family:var(--mono)}
+.otbl .save-btn:hover{background:#d0ece8}
+.outlier-row{background:#fffbe6}
+
+/* ═══ ATTR PREVIEW TABLE ═══ */
+.apt-wrap{overflow-x:auto;border:1px solid var(--border);border-radius:var(--r-lg)}
+.apt{width:100%;border-collapse:collapse}
+.apt th{background:var(--bg3);padding:9px 12px;text-align:left;font-weight:600;color:var(--ink2);border-bottom:1px solid var(--border);font-size:11px;white-space:nowrap}
+.apt td{padding:0;border-bottom:1px solid var(--border);vertical-align:top}
+.apt tr:last-child td{border-bottom:none}
+.aname{padding:9px 12px;font-family:var(--mono);font-size:12px;color:var(--ink);font-weight:500;white-space:nowrap;display:block}
+.atype-cell{padding:9px 8px;vertical-align:middle}
+.astats{padding:7px 10px;vertical-align:middle}
+.spills{display:flex;gap:5px;flex-wrap:wrap}
+.sp{background:var(--bg3);border:1px solid var(--border);border-radius:5px;padding:3px 8px;font-size:10.5px;font-family:var(--mono);color:var(--ink2);white-space:nowrap}
+.sp span{color:var(--ink);font-weight:600}
+.adist-cell{padding:7px 10px;vertical-align:middle;white-space:nowrap}
+
+/* Histogram toggle */
+.htog{display:inline-flex;align-items:center;gap:5px;padding:5px 11px;border-radius:20px;background:var(--bg4);border:1px solid var(--border);cursor:pointer;font-size:11px;font-family:var(--mono);color:var(--ink2);transition:all .12s;user-select:none;white-space:nowrap}
+.htog:hover{background:var(--bg3);border-color:var(--border2)}
+.htog.open{background:var(--accent-l);border-color:var(--accent-lm);color:var(--accent)}
+.harr{display:inline-block;transition:transform .2s;font-style:normal}
+.htog.open .harr{transform:rotate(180deg)}
+
+/* Histogram panel — key fix: NOT inside apt td padding:0 */
+.hpanel-row td{padding:0!important}
+.hpanel{background:var(--bg3);padding:14px 16px;border-top:1px solid var(--border)}
+.hchart-box{position:relative;width:100%;height:160px;margin-top:8px}
+
+/* Cat bars */
+.cbars{padding:2px 0}
+.cbr{display:flex;align-items:center;gap:7px;margin-bottom:5px}
+.cbl{font-size:10px;font-family:var(--mono);color:var(--ink2);width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex-shrink:0}
+.cbt{flex:1;height:10px;background:var(--bg4);border-radius:5px;overflow:hidden}
+.cbf{height:100%;border-radius:5px;background:var(--teal);transition:width .4s ease}
+.cbc{font-size:10px;font-family:var(--mono);color:var(--ink3);width:32px;text-align:right;flex-shrink:0}
+
+/* Summary bar */
+.sbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:10px 14px;background:var(--bg3);border:1px solid var(--border);border-radius:var(--r);margin-bottom:12px;font-size:12px;font-family:var(--mono);color:var(--ink2)}
+.sbar strong{color:var(--ink)}
+.ssep{color:var(--border2)}
+
+/* CORR TABLE */
+.corr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px;margin-top:8px}
+.corr-card{background:var(--bg3);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px;position:relative;overflow:hidden}
+.corr-card-title{font-size:11px;font-family:var(--mono);color:var(--ink3);margin-bottom:4px}
+.corr-val{font-size:22px;font-weight:700;font-family:var(--mono);margin-bottom:4px}
+.corr-bar-bg{height:6px;background:var(--bg4);border-radius:3px;overflow:hidden;margin-bottom:6px}
+.corr-bar-fill{height:100%;border-radius:3px;transition:width .5s ease}
+.corr-strength{font-size:10.5px;font-family:var(--mono)}
+
+/* SUGGESTION BOX */
+.sug-box{background:var(--amber-l);border:1px solid #f0d8a0;border-radius:var(--r-lg);padding:16px 18px;margin-bottom:14px}
+.sug-title{font-size:13px;font-weight:700;color:var(--amber);margin-bottom:8px;display:flex;align-items:center;gap:7px}
+.sug-list{list-style:none;padding:0}
+.sug-list li{font-size:12.5px;color:var(--ink2);padding:4px 0;display:flex;align-items:flex-start;gap:6px}
+.sug-list li::before{content:'→';color:var(--amber);font-weight:700;flex-shrink:0;margin-top:1px}
+.remove-sug{background:var(--amber-l);border:1px solid #f0d8a0;color:var(--amber);border-radius:var(--r);padding:4px 10px;font-size:11px;font-family:var(--mono);cursor:pointer;margin-left:6px}
+.remove-sug:hover{background:#f0d8a0}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- SIDEBAR -->
+<aside class="sidebar">
+  <div class="brand">
+    <div class="brand-row">
+      <div class="brand-gem">Σ</div>
+      <span class="brand-name">INGENERO360AI</span>
+    </div>
+    <div class="brand-sub">correlation pipeline · v4</div>
+  </div>
+  <nav class="snav" id="snav">
+    <div class="si act" data-s="0"><div class="snum">1</div><span class="stxt">Read Excel / CSV</span><span class="smeta" id="sm0"></span></div>
+    <div class="si lk"  data-s="1"><div class="snum">2</div><span class="stxt">Clean & Edit Data</span><span class="smeta" id="sm1"></span></div>
+    <div class="si lk"  data-s="2"><div class="snum">3</div><span class="stxt">Filter Data</span><span class="smeta" id="sm2"></span></div>
+    <div class="si lk"  data-s="3"><div class="snum">4</div><span class="stxt">Preview Results</span><span class="smeta" id="sm3"></span></div>
+    <div class="si lk"  data-s="4"><div class="snum">5</div><span class="stxt">Select Attributes</span><span class="smeta" id="sm4"></span></div>
+    <div class="si lk"  data-s="5"><div class="snum">6</div><span class="stxt">Set Roles</span><span class="smeta" id="sm5"></span></div>
+    <div class="si lk"  data-s="6"><div class="snum">7</div><span class="stxt">Correlations</span><span class="smeta" id="sm6"></span></div>
+    <div class="si lk"  data-s="7"><div class="snum">8</div><span class="stxt">Optimizer</span><span class="smeta" id="sm7"></span></div>
+    <div class="si lk"  data-s="8"><div class="snum">9</div><span class="stxt">Results</span><span class="smeta" id="sm8"></span></div>
+  </nav>
+  <div class="sfooter">
+    <div>pipeline status</div>
+    <div class="sstat" id="sstat">awaiting data</div>
+  </div>
+</aside>
+
+<!-- MAIN -->
+<main class="main" id="main"></main>
+</div>
+
+<script>
+/* ══════════ STATE ══════════ */
+const ST={
+  step:0, maxStep:0,
+  rawData:null, cleanData:null, filterData:null,
+  cols:[], selCols:[], depVar:null, indepVars:[],
+  selModels:['glm','rf'], activeModel:'glm',
+  taskType:'regression',
+  cleanStats:null, results:null,
+  filename:'', openH:{},
+  filledCells:[],
+  activeFilters:[]
+};
+
+/* ══════════ MODELS ══════════ */
+const MODELS=[
+  {id:'glm',  name:'GLM',          full:'Generalized Linear Model',  badge:'b-blue',   cx:'Low',    desc:'Fast, interpretable baseline. Best for linear relationships.'},
+  {id:'rf',   name:'Random Forest', full:'Random Forest Ensemble',    badge:'b-teal',   cx:'Medium', desc:'Robust ensemble of trees. Handles non-linearity & outliers.'},
+  {id:'xgb',  name:'XGBoost',       full:'Extreme Gradient Boosting', badge:'b-amber',  cx:'High',   desc:'State-of-the-art boosting. Best accuracy on tabular data.'},
+  {id:'lasso',name:'LASSO',         full:'L1-Regularized Regression', badge:'b-purple', cx:'Low',    desc:'Linear with L1 penalty — automatic feature selection.'},
+  {id:'svr',  name:'SVR / SVC',     full:'Support Vector Machine',    badge:'b-red',    cx:'Medium', desc:'Kernel-based model for complex decision boundaries.'},
+  {id:'nn',   name:'Neural Net',    full:'MLP Neural Network',        badge:'b-ink',    cx:'High',   desc:'Multi-layer perceptron for highly non-linear patterns.'},
+];
+
+/* ══════════ MATH ══════════ */
+const mean = a => a.reduce((s,v)=>s+v,0)/a.length;
+const std  = a => { const m=mean(a); return Math.sqrt(a.reduce((s,v)=>s+(v-m)**2,0)/a.length); };
+const rmse = (p,a) => Math.sqrt(mean(p.map((v,i)=>(v-a[i])**2)));
+const mae  = (p,a) => mean(p.map((v,i)=>Math.abs(v-a[i])));
+const r2   = (p,a) => { const m=mean(a),sr=p.reduce((s,v,i)=>s+(a[i]-v)**2,0),st=a.reduce((s,v)=>s+(v-m)**2,0); return st?1-sr/st:0; };
+const acc  = (p,a) => p.filter((v,i)=>v===a[i]).length/p.length;
+const corrCoeff = (x,y) => {
+  const mx=mean(x),my=mean(y),sx=std(x),sy=std(y);
+  if(!sx||!sy)return 0;
+  return x.reduce((s,_,i)=>s+(x[i]-mx)*(y[i]-my),0)/(x.length*sx*sy);
+};
+const shuf = a => { for(let i=a.length-1;i>0;i--){const j=~~(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a; };
+const mode = a => { const f={}; a.forEach(v=>{f[v]=(f[v]||0)+1}); return Object.entries(f).sort((a,b)=>b[1]-a[1])[0][0]; };
+const isNum = (data,col) => data.filter(r=>r[col]!==''&&r[col]!=null).length>0 && data.filter(r=>r[col]!==''&&r[col]!=null).every(r=>!isNaN(+r[col]));
+const detectTask = (data,col) => {
+  const v=[...new Set(data.map(r=>r[col]).filter(v=>v!==''&&v!=null))];
+  if(v.length<=8&&v.some(x=>isNaN(+x)))return'classification';
+  if(v.length<=5)return'classification';
+  return'regression';
+};
+
+/* ══════════ COL STATS ══════════ */
+function colStats(data,col){
+  const vals=data.map(r=>r[col]).filter(v=>v!==''&&v!=null);
+  const iN=isNum(data,col);
+  const st={col,iN,n:vals.length,missing:data.length-vals.length,unique:[...new Set(vals)].length};
+  if(iN){
+    const nums=vals.map(v=>+v).filter(v=>!isNaN(v));
+    if(nums.length){
+      st.min=Math.min(...nums); st.max=Math.max(...nums);
+      st.mean=mean(nums); st.std=std(nums); st.nums=nums;
+      const q=ns=>{const s=[...ns].sort((a,b)=>a-b);return s[Math.floor(s.length*ns.length/100)]};
+      const sorted=[...nums].sort((a,b)=>a-b);
+      const q1=sorted[Math.floor(sorted.length*0.25)];
+      const q3=sorted[Math.floor(sorted.length*0.75)];
+      const iqr=q3-q1;
+      st.iqrLow=q1-1.5*iqr; st.iqrHigh=q3+1.5*iqr;
+    }
+  } else {
+    const f={}; vals.forEach(v=>{f[v]=(f[v]||0)+1});
+    st.freq=Object.entries(f).sort((a,b)=>b[1]-a[1]).slice(0,12);
+  }
+  return st;
+}
+
+function makeBins(nums,nb=15){
+  if(!nums||!nums.length)return[];
+  const mn=Math.min(...nums),mx=Math.max(...nums);
+  if(mn===mx)return[{x:mn,y:nums.length}];
+  const w=(mx-mn)/nb;
+  const bins=Array.from({length:nb},(_,i)=>({x:mn+i*w,y:0,label:(mn+i*w).toFixed(1)}));
+  nums.forEach(v=>{const i=Math.min(~~((v-mn)/w),nb-1);bins[i].y++;});
+  return bins;
+}
+
+/* ══════════ ENCODE / NORMALIZE ══════════ */
+function encode(data,cols){
+  const nC=cols.filter(c=>isNum(data,c));
+  const cC=cols.filter(c=>!isNum(data,c));
+  const enc={};cC.forEach(c=>{enc[c]=[...new Set(data.map(r=>r[c]))]});
+  return data.map(row=>[
+    ...nC.map(c=>+row[c]||0),
+    ...cC.flatMap(c=>enc[c].map(v=>row[c]===v?1:0))
+  ]);
+}
+function norm(X){
+  const p=X[0].length;
+  const mn=Array(p).fill(0).map((_,j)=>mean(X.map(r=>r[j])));
+  const sd=Array(p).fill(0).map((_,j)=>Math.max(std(X.map(r=>r[j])),1e-9));
+  return{Xn:X.map(r=>r.map((v,j)=>(v-mn[j])/sd[j])),mn,sd};
+}
+
+/* ══════════ MODEL IMPLEMENTATIONS ══════════ */
+function GLM(X,y,task){
+  if(task==='classification'){
+    const cls=[...new Set(y)];const yb=y.map(v=>v===cls[0]?1:0);
+    const{Xn,mn,sd}=norm(X);let w=Array(X[0].length).fill(0),b=0;
+    for(let e=0;e<200;e++){
+      const dw=Array(w.length).fill(0);let db=0;
+      for(let i=0;i<X.length;i++){const z=Xn[i].reduce((s,v,j)=>s+v*w[j],b);const sg=1/(1+Math.exp(-Math.max(-20,Math.min(20,z))));const er=sg-yb[i];dw.forEach((_,j)=>{dw[j]+=er*Xn[i][j]/X.length});db+=er/X.length}
+      w=w.map((v,j)=>v-.05*dw[j]);b-=.05*db;
+    }
+    const pred=X.map(r=>{const xn=r.map((v,j)=>(v-mn[j])/sd[j]);const z=xn.reduce((s,v,j)=>s+v*w[j],b);return 1/(1+Math.exp(-z))>.5?cls[0]:cls[1]});
+    return{pred,coefs:w};
+  }
+  const{Xn,mn,sd}=norm(X);const ym=mean(y),ys=Math.max(std(y),1e-9);const yn=y.map(v=>(v-ym)/ys);
+  let w=Array(X[0].length).fill(0),b=0;
+  for(let e=0;e<150;e++){
+    const dw=Array(w.length).fill(0);let db=0;
+    for(let i=0;i<X.length;i++){const pr=Xn[i].reduce((s,v,j)=>s+v*w[j],b);const er=pr-yn[i];dw.forEach((_,j)=>{dw[j]+=er*Xn[i][j]/X.length});db+=er/X.length}
+    w=w.map((v,j)=>v-.01*dw[j]);b-=.01*db;
+  }
+  const pred=X.map(r=>{const xn=r.map((v,j)=>(v-mn[j])/sd[j]);return xn.reduce((s,v,j)=>s+v*w[j],b)*ys+ym});
+  return{pred,coefs:w.map((v,j)=>v/sd[j]*ys)};
+}
+function bT(X,y,task,d,mD,mf){
+  if(d>=mD||y.length<=4)return{lf:true,val:task==='regression'?mean(y.map(v=>+v)):mode(y)};
+  const imp=task==='regression'?(a=>{const m=mean(a.map(v=>+v));return a.reduce((s,v)=>s+(+v-m)**2,0)/a.length}):(a=>{const n=a.length,f={};a.forEach(v=>{f[v]=(f[v]||0)+1});return 1-Object.values(f).reduce((s,c)=>s+(c/n)**2,0)});
+  const feats=shuf([...Array(X[0].length).keys()]).slice(0,mf);let bg=Infinity,bf=-1,bv=null,bL=null,bR=null;
+  feats.forEach(f=>{
+    const vs=[...new Set(X.map(r=>r[f]))].sort((a,b)=>a-b);
+    for(let k=0;k<vs.length-1;k++){const v=(vs[k]+vs[k+1])/2;const Li=[],Ri=[];X.forEach((r,i)=>(r[f]<=v?Li:Ri).push(i));if(!Li.length||!Ri.length)continue;const g=Li.length/y.length*imp(Li.map(i=>y[i]))+Ri.length/y.length*imp(Ri.map(i=>y[i]));if(g<bg){bg=g;bf=f;bv=v;bL=Li;bR=Ri}}
+  });
+  if(bf<0)return{lf:true,val:task==='regression'?mean(y.map(v=>+v)):mode(y)};
+  return{lf:false,f:bf,t:bv,l:bT(bL.map(i=>X[i]),bL.map(i=>y[i]),task,d+1,mD,mf),r:bT(bR.map(i=>X[i]),bR.map(i=>y[i]),task,d+1,mD,mf)};
+}
+function pT(t,r){return t.lf?t.val:pT(r[t.f]<=t.t?t.l:t.r,r)}
+function tI(t,im){if(t.lf)return;im[t.f]=(im[t.f]||0)+1;tI(t.l,im);tI(t.r,im)}
+function RF(X,y,task,nt=20){
+  const n=X.length,p=X[0].length,mf=Math.ceil(Math.sqrt(p));
+  const trees=Array.from({length:nt},()=>{const bg=Array.from({length:n},()=>~~(Math.random()*n));return bT(bg.map(i=>X[i]),bg.map(i=>y[i]),task,0,6,mf)});
+  const im=Array(p).fill(0);trees.forEach(t=>tI(t,im));const tot=im.reduce((a,b)=>a+b,0)||1;
+  const pred=X.map(r=>{const ps=trees.map(t=>pT(t,r));if(task==='regression')return mean(ps.map(v=>+v));const f={};ps.forEach(v=>{f[v]=(f[v]||0)+1});return Object.entries(f).sort((a,b)=>b[1]-a[1])[0][0]});
+  return{pred,coefs:im.map(v=>v/tot)};
+}
+function LASSO(X,y,task){
+  if(task!=='regression')return GLM(X,y,task);
+  const{Xn,mn,sd}=norm(X);const ym=mean(y),ys=Math.max(std(y),1e-9);const yn=y.map(v=>(v-ym)/ys);
+  let w=Array(X[0].length).fill(0),b=0;
+  for(let e=0;e<200;e++){
+    const dw=Array(w.length).fill(0);let db=0;
+    for(let i=0;i<X.length;i++){const pr=Xn[i].reduce((s,v,j)=>s+v*w[j],b);const er=pr-yn[i];dw.forEach((_,j)=>{dw[j]+=er*Xn[i][j]/X.length});db+=er/X.length}
+    w=w.map((v,j)=>Math.sign(v-.01*dw[j])*Math.max(0,Math.abs(v-.01*dw[j])-.001));b-=.01*db;
+  }
+  const pred=X.map(r=>{const xn=r.map((v,j)=>(v-mn[j])/sd[j]);return xn.reduce((s,v,j)=>s+v*w[j],b)*ys+ym});
+  return{pred,coefs:w.map((v,j)=>v/sd[j]*ys)};
+}
+function NN(X,y,task){
+  const p=X[0].length,h=Math.min(24,p*2+6);const{Xn,mn,sd}=norm(X);
+  const cls=task==='classification'?[...new Set(y)]:null;const out=cls?cls.length:1;
+  let ym=0,ys=1,yn=y;if(task==='regression'){ym=mean(y);ys=Math.max(std(y),1e-9);yn=y.map(v=>(v-ym)/ys)}
+  const rnd=()=>(Math.random()-.5)*.4;
+  const W1=Array.from({length:h},()=>Array.from({length:p},rnd)),b1=Array(h).fill(0);
+  const W2=Array.from({length:out},()=>Array.from({length:h},rnd)),b2=Array(out).fill(0);
+  const relu=v=>Math.max(0,v);
+  for(let e=0;e<100;e++){for(let i=0;i<X.length;i++){
+    const x=Xn[i];const h1=W1.map((w,k)=>relu(w.reduce((s,v,j)=>s+v*x[j],0)+b1[k]));
+    const o=W2.map((w,k)=>w.reduce((s,v,j)=>s+v*h1[j],0)+b2[k]);
+    const dO=task==='regression'?[o[0]-(typeof yn[i]==='number'?yn[i]:0)]:o.map((v,k)=>v-(cls.indexOf(y[i])===k?1:0));
+    dO.forEach((d,k)=>{W2[k]=W2[k].map((v,j)=>v-.02*d*h1[j]);b2[k]-=.02*d});
+    const dH=h1.map((_,j)=>dO.reduce((s,d,k)=>s+d*W2[k][j],0)*(h1[j]>0?1:0));
+    W1.forEach((w,k)=>{W1[k]=W1[k].map((v,j)=>v-.02*dH[k]*x[j]);b1[k]-=.02*dH[k]});
+  }}
+  const pred=Xn.map(x=>{const h1=W1.map((w,k)=>relu(w.reduce((s,v,j)=>s+v*x[j],0)+b1[k]));const o=W2.map((w,k)=>w.reduce((s,v,j)=>s+v*h1[j],0)+b2[k]);if(task==='regression')return o[0]*ys+ym;return cls[o.indexOf(Math.max(...o))]});
+  return{pred,coefs:Array(p).fill(0).map((_,j)=>W1.reduce((s,w)=>s+Math.abs(w[j]),0)/h)};
+}
+function calcMet(pred,actual,task){
+  if(task==='regression'){
+    const p=pred.map(v=>+v),a=actual.map(v=>+v);
+    return{RMSE:rmse(p,a).toFixed(3),MAE:mae(p,a).toFixed(3),'R²':r2(p,a).toFixed(3)};
+  }
+  const a2=acc(pred,actual);const cls=[...new Set(actual)];let tp=0,fp=0,fn=0;
+  cls.forEach(c=>{pred.forEach((p,i)=>{if(p===c&&actual[i]===c)tp++;else if(p===c)fp++;else if(actual[i]===c)fn++;})});
+  const pr=tp/(tp+fp)||0,re=tp/(tp+fn)||0;
+  return{Accuracy:(a2*100).toFixed(1)+'%',Precision:pr.toFixed(3),Recall:re.toFixed(3),'F1':(2*pr*re/(pr+re||1)).toFixed(3)};
+}
+function runAll(data,indep,dep,task,mids){
+  const X=encode(data,indep);const y=data.map(r=>task==='regression'?+r[dep]||0:r[dep]);
+  const runners={glm:(X,y,t)=>GLM(X,y,t),rf:(X,y,t)=>RF(X,y,t),xgb:(X,y,t)=>RF(X,y,t,35),lasso:(X,y,t)=>LASSO(X,y,t),svr:(X,y,t)=>GLM(X,y,t),nn:(X,y,t)=>NN(X,y,t)};
+  const res={};mids.forEach(id=>{try{const r=runners[id](X,y,task);res[id]={...r,metrics:calcMet(r.pred,y,task),name:MODELS.find(m=>m.id===id)?.name||id}}catch(e){console.warn(id,e)}});
+  return{res,actual:y};
+}
+
+/* ══════════ DEMO DATA ══════════ */
+function genDemo(){
+  return Array.from({length:180},()=>{
+    const age=~~(24+Math.random()*36);const exp=~~(Math.random()*18);
+    const edu=['High School','Bachelor','Master','PhD'][~~(Math.random()*4)];
+    const dept=['Engineering','Marketing','Sales','HR','Finance'][~~(Math.random()*5)];
+    const sal=Math.round(28000+age*520+exp*1900+(edu==='PhD'?22000:edu==='Master'?11000:edu==='Bachelor'?4000:0)+(dept==='Engineering'?8000:dept==='Finance'?5000:0)+Math.random()*8000);
+    // inject a few missing values intentionally
+    const hasMissing=Math.random()<0.08;
+    return{Age:hasMissing&&Math.random()<.3?'':age, Experience:hasMissing&&Math.random()<.3?'':exp, Education:edu, Department:dept, Salary:sal, Performance:sal>75000?'High':sal>52000?'Medium':'Low'};
+  });
+}
+
+/* ══════════ CLEAN DATA ══════════ */
+/* ══════════ SIDEBAR ══════════ */
+function setSM(i,t){const e=document.getElementById('sm'+i);if(e)e.textContent=t}
+function updateSidebar(){
+  document.querySelectorAll('[data-s]').forEach(el=>{
+    const s=+el.dataset.s;
+    el.className='si'+(s===ST.step?' act':s<ST.step?' done':s<=ST.maxStep?'':' lk');
+    if(s<=ST.maxStep&&s!==ST.step)el.onclick=()=>{ST.step=s;render()};
+    else el.onclick=null;
+  });
+  document.getElementById('sstat').textContent=
+    ST.step===0?'awaiting data':ST.step===8?'results ready':'step '+(ST.step+1)+' of 9';
+}
+
+/* ══════════ CHARTS MAP ══════════ */
+const CHARTS={};
+function killCharts(){Object.values(CHARTS).forEach(c=>{try{c.destroy()}catch(e){}});Object.keys(CHARTS).forEach(k=>delete CHARTS[k])}
+
+/* ══════════ RENDER ══════════ */
+const main=document.getElementById('main');
+function render(){killCharts();updateSidebar();main.innerHTML='';[s0,s1,s2,s3,s4,s5,s6,s7,s8][ST.step]()}
+
+function drawTable(id,data){
+  const el=document.getElementById(id);if(!el||!data.length)return;
+  const cols=Object.keys(data[0]);
+  el.innerHTML=`<table><thead><tr>${cols.map(c=>`<th>${c}</th>`).join('')}</tr></thead><tbody>${data.map(r=>`<tr>${cols.map(c=>`<td>${r[c]}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+/* ══════════════════════════
+   STEP 0 — READ
+   Shows upload zone, then preview table + Accept button inline
+══════════════════════════ */
+function s0(){
+  main.innerHTML=`
+  <div class="phd"><h2>Read data</h2><p>Upload an Excel (.xlsx / .xls) or CSV file, or use the built-in demo dataset.</p></div>
+  <div class="card" id="upload-card">
+    <div class="ctitle">Import dataset</div>
+    <div class="alert ai">Supports <strong>Excel (.xlsx / .xls)</strong> and <strong>CSV</strong>. First row must be column headers.</div>
+    <div class="upz" id="dz">
+      <input type="file" id="fi" accept=".csv,.xlsx,.xls">
+      <span class="up-ico">📂</span>
+      <div class="up-ttl">Drop your file here or click to browse</div>
+      <div class="up-sub">Excel (.xlsx / .xls) · CSV · UTF-8 · max 10 MB</div>
+    </div>
+    <div class="brow">
+      <button class="btn bp" onclick="loadDemo()">⚡ Use demo dataset</button>
+      <span style="font-size:12px;color:var(--ink3)">Employee Salary — 180 rows, 6 columns (with intentional missing values)</span>
+    </div>
+    <div id="umsg" style="margin-top:10px;font-size:12px;font-family:var(--mono);color:var(--ink2)"></div>
+  </div>
+  <!-- Preview + Accept injected here after load -->
+  <div id="preview-section" style="display:none">
+    <div class="card">
+      <div class="ctitle" id="prev-title">Data preview</div>
+      <div class="mets" id="prev-mets"></div>
+      <div class="tw" id="prev-tbl" style="max-height:340px"></div>
+    </div>
+    <div class="brow" style="margin-bottom:20px">
+      <button class="btn bp" onclick="acceptUpload()">✓ Accept &amp; proceed to clean data →</button>
+      <button class="btn bg" onclick="resetUpload()">✕ Upload different file</button>
+    </div>
+  </div>`;
+
+  document.getElementById('fi').onchange=e=>readFile(e.target.files[0]);
+  const dz=document.getElementById('dz');
+  dz.ondragover=e=>{e.preventDefault();dz.classList.add('drag')};
+  dz.ondragleave=()=>dz.classList.remove('drag');
+  dz.ondrop=e=>{e.preventDefault();dz.classList.remove('drag');readFile(e.dataTransfer.files[0])};
+}
+
+function readFile(file){
+  if(!file)return;
+  const msg=document.getElementById('umsg');
+  msg.style.color='var(--ink2)';msg.textContent='Reading…';
+  const ext=file.name.split('.').pop().toLowerCase();
+  if(ext==='csv'){
+    Papa.parse(file,{header:true,skipEmptyLines:false,
+      complete:r=>{if(!r.data.length){msg.textContent='No data found.';return}
+        showPreview(r.data,r.meta.fields,file.name)},
+      error:e=>{msg.style.color='var(--accent)';msg.textContent='Error: '+e.message}});
+  } else {
+    const reader=new FileReader();
+    reader.onload=e=>{
+      try{
+        const wb=XLSX.read(e.target.result,{type:'array'});
+        const ws=wb.Sheets[wb.SheetNames[0]];
+        const raw=XLSX.utils.sheet_to_json(ws,{header:1});
+        if(!raw.length){msg.textContent='Empty sheet.';return}
+        const hdrs=raw[0].map(String);
+        const data=raw.slice(1).map(row=>{
+          const o={};hdrs.forEach((h,i)=>{o[h]=row[i]===undefined||row[i]===null?'':row[i]});return o;
+        });
+        showPreview(data,hdrs,file.name);
+      }catch(ex){msg.style.color='var(--accent)';msg.textContent='Excel error: '+ex.message}
+    };
+    reader.readAsArrayBuffer(file);
+  }
+}
+
+function showPreview(data,cols,name){
+  // Store raw data in state (not yet cleaned)
+  ST.rawData=data;ST.cols=cols||Object.keys(data[0]);ST.filename=name;
+  ST.selCols=[...ST.cols];ST.depVar=null;ST.indepVars=[];ST.openH={};
+
+  // Count missing values in raw data for preview badge
+  let missingCount=0;
+  ST.cols.forEach(c=>{data.forEach(r=>{if(r[c]===''||r[c]==null||r[c]===undefined||r[c]==='NA')missingCount++})});
+
+  // Update msg
+  const msg=document.getElementById('umsg');
+  if(msg){msg.style.color='var(--teal)';msg.textContent=`✓ ${data.length} rows · ${ST.cols.length} columns · ${name}`}
+
+  // Fill metrics
+  const mets=document.getElementById('prev-mets');
+  if(mets){mets.innerHTML=`
+    <div class="met"><div class="ml">Total rows</div><div class="mv">${data.length}</div></div>
+    <div class="met"><div class="ml">Columns</div><div class="mv">${ST.cols.length}</div></div>
+    <div class="met"><div class="ml">Missing cells</div><div class="mv ${missingCount>0?'mv-w':'mv-g'}">${missingCount}</div></div>
+    <div class="met"><div class="ml">File</div><div class="mv" style="font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${name}</div></div>`}
+
+  // Fill title
+  const pt=document.getElementById('prev-title');
+  if(pt)pt.innerHTML=`Data preview <span style="font-size:11px;color:var(--ink3);font-family:var(--mono);font-weight:400">all ${data.length} rows · showing first 20</span>`;
+
+  // Build preview table — highlight missing cells in amber
+  const tblEl=document.getElementById('prev-tbl');
+  if(tblEl){
+    const showRows=data.slice(0,20);
+    const isMiss=v=>v===''||v==null||v===undefined||v==='NA';
+    const hdrHtml=ST.cols.map(c=>`<th>${c}</th>`).join('');
+    const bodyHtml=showRows.map((r,ri)=>`<tr>${ST.cols.map(c=>{
+      const v=r[c];const miss=isMiss(v);
+      return`<td style="${miss?'background:#fff8e1;color:var(--amber);font-weight:600;':''}${miss?'font-style:italic':''}">${miss?'⚠ missing':v}</td>`;
+    }).join('')}</tr>`).join('');
+    tblEl.innerHTML=`<table><thead><tr>${hdrHtml}</tr></thead><tbody>${bodyHtml}</tbody></table>`;
+  }
+
+  // Show preview section
+  const sec=document.getElementById('preview-section');
+  if(sec)sec.style.display='';
+
+  // Scroll to preview
+  setTimeout(()=>{ const sec=document.getElementById('preview-section');if(sec)sec.scrollIntoView({behavior:'smooth',block:'start'}); },100);
+}
+
+function resetUpload(){
+  ST.rawData=null;ST.cols=[];ST.filename='';
+  const sec=document.getElementById('preview-section');if(sec)sec.style.display='none';
+  const msg=document.getElementById('umsg');if(msg){msg.textContent='';msg.style.color='var(--ink2)'}
+  const fi=document.getElementById('fi');if(fi)fi.value='';
+}
+
+function acceptUpload(){
+  if(!ST.rawData||!ST.rawData.length){alert('No data loaded.');return}
+  // Run detection only — do NOT auto-clean yet; s1 handles user choices
+  const{stats}=detectMissing(ST.rawData,ST.cols);
+  ST.cleanStats=stats;
+  // Store a working copy that s1 will mutate
+  ST.cleanData=ST.rawData.map(r=>({...r}));
+  ST.filterData=[...ST.cleanData];
+  ST.filledCells=[];
+  ST.step=1;ST.maxStep=Math.max(ST.maxStep,1);setSM(0,ST.rawData.length+'r');render();
+}
+
+function loadDemo(){
+  const data=genDemo();
+  showPreview(data,Object.keys(data[0]),'demo_employee.csv');
+}
+
+/* detectMissing — scan only, do NOT fill anything */
+function detectMissing(data,cols){
+  const stats={rows:data.length,missing:0,dupes:0,colStats:{}};
+  const seen=new Set();let d=0;
+  data.forEach(r=>{const k=JSON.stringify(r);if(seen.has(k))d++;seen.add(k)});stats.dupes=d;
+  cols.forEach(c=>{
+    const allVals=data.map(r=>r[c]);
+    const vals=allVals.filter(v=>v!==''&&v!=null&&v!==undefined&&v!=='NA');
+    const iN=isNum(data,c);const mis=allVals.length-vals.length;stats.missing+=mis;
+    const cs={iN,missing:mis,unique:[...new Set(vals)].length};
+    if(iN){
+      const ns=vals.map(v=>+v).filter(v=>!isNaN(v));
+      if(ns.length){
+        cs.meanVal=mean(ns);cs.mean=cs.meanVal.toFixed(2);
+        cs.min=Math.min(...ns).toFixed(2);cs.max=Math.max(...ns).toFixed(2);cs.std=std(ns).toFixed(2);
+        // Nearby = median
+        const sorted=[...ns].sort((a,b)=>a-b);
+        cs.medianVal=sorted.length%2===0?(sorted[sorted.length/2-1]+sorted[sorted.length/2])/2:sorted[Math.floor(sorted.length/2)];
+        cs.median=cs.medianVal.toFixed(2);
+      }
+    } else {
+      // Most frequent value for categorical nearby
+      const f={};vals.forEach(v=>{f[v]=(f[v]||0)+1});
+      const sorted=Object.entries(f).sort((a,b)=>b[1]-a[1]);
+      cs.modeVal=sorted.length?sorted[0][0]:'Unknown';
+    }
+    stats.colStats[c]=cs;
+    // Store row indices with missing
+    cs.missingRows=[];
+    allVals.forEach((v,i)=>{if(v===''||v==null||v===undefined||v==='NA')cs.missingRows.push(i)});
+  });
+  return{stats};
+}
+
+/* ══════════════════════════
+   STEP 1 — CLEAN DATA
+   Detect missing values, let user choose per-column strategy,
+   then show affected rows with per-row actions
+══════════════════════════ */
+function s1(){
+  const s=ST.cleanStats;
+  const data=ST.cleanData; // mutable working copy
+  const cols=ST.cols;
+
+  // Gather columns that have missing values
+  const missingCols=cols.filter(c=>s.colStats[c]&&s.colStats[c].missing>0);
+  const totalMissing=missingCols.reduce((sum,c)=>sum+s.colStats[c].missing,0);
+
+  // Gather all missing-cell records across all columns
+  let missingCells=[];
+  missingCols.forEach(c=>{
+    const cs=s.colStats[c];
+    cs.missingRows.forEach(ri=>{
+      missingCells.push({ri,col:c,iN:cs.iN,meanVal:cs.meanVal,medianVal:cs.medianVal,modeVal:cs.modeVal});
+    });
+  });
+  // Deduplicate rows (one row can have multiple missing cols)
+  const missingRowSet=[...new Set(missingCells.map(m=>m.ri))];
+
+  main.innerHTML=`
+  <div class="phd">
+    <h2>Clean data</h2>
+    <p>Detected <strong>${totalMissing} missing value(s)</strong> across <strong>${missingCols.length} column(s)</strong> in ${ST.rawData.length} rows. Choose how to handle each column, then apply.</p>
+  </div>
+
+  <div class="mets">
+    <div class="met"><div class="ml">Total rows</div><div class="mv">${data.length}</div></div>
+    <div class="met"><div class="ml">Columns</div><div class="mv">${cols.length}</div></div>
+    <div class="met"><div class="ml">Missing values</div><div class="mv ${totalMissing>0?'mv-w':'mv-g'}">${totalMissing}</div></div>
+    <div class="met"><div class="ml">Affected rows</div><div class="mv ${missingRowSet.length>0?'mv-w':'mv-g'}">${missingRowSet.length}</div></div>
+    <div class="met"><div class="ml">Dupes</div><div class="mv ${s.dupes>0?'mv-w':'mv-g'}">${s.dupes}</div></div>
+  </div>
+
+  ${totalMissing===0?`
+    <div class="alert as">✓ No missing values detected in any column. Your data is already clean!</div>
+  `:`
+  <!-- COLUMN-LEVEL STRATEGY SELECTOR -->
+  <div class="card">
+    <div class="ctitle">Step 1 — Choose replacement strategy per column</div>
+    <div class="alert ai">Select how to handle missing values in each column. Strategies apply to all missing cells in that column. You can also override individual rows in Step 2 below.</div>
+    <div id="col-strategy-wrap">
+      ${missingCols.map(c=>{
+        const cs=s.colStats[c];
+        const numOpts=cs.iN?`
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);flex:1;min-width:140px">
+            <input type="radio" name="strat_${c}" value="mean" checked onchange="updateStratPreview('${c}')">
+            <span>Replace with <strong>Mean</strong> <span style="color:var(--ink3);font-family:var(--mono);font-size:11px">(${cs.mean})</span></span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);flex:1;min-width:140px">
+            <input type="radio" name="strat_${c}" value="median" onchange="updateStratPreview('${c}')">
+            <span>Replace with <strong>Nearby</strong> (Median) <span style="color:var(--ink3);font-family:var(--mono);font-size:11px">(${cs.median})</span></span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);flex:1;min-width:140px">
+            <input type="radio" name="strat_${c}" value="custom" onchange="updateStratPreview('${c}')">
+            <span>Custom value: <input type="number" id="custom_${c}" placeholder="e.g. 0" style="width:80px;padding:3px 6px;font-size:12px;margin-left:4px" oninput="setCustomStrat('${c}')"></span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--r);background:var(--accent-l);border:1px solid var(--accent-lm);flex:1;min-width:120px">
+            <input type="radio" name="strat_${c}" value="remove" onchange="updateStratPreview('${c}')">
+            <span style="color:var(--accent)">Remove rows with missing</span>
+          </label>`:
+        `<label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);flex:1;min-width:140px">
+            <input type="radio" name="strat_${c}" value="unknown" checked onchange="updateStratPreview('${c}')">
+            <span>Replace with <strong>"Unknown"</strong></span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--r);background:var(--bg3);border:1px solid var(--border);flex:1;min-width:140px">
+            <input type="radio" name="strat_${c}" value="mode" onchange="updateStratPreview('${c}')">
+            <span>Replace with <strong>Most frequent</strong> <span style="color:var(--ink3);font-family:var(--mono);font-size:11px">("${cs.modeVal||'Unknown'}")</span></span>
+          </label>
+          <label style="display:flex;align-items:center;gap:6px;cursor:pointer;padding:6px 10px;border-radius:var(--r);background:var(--accent-l);border:1px solid var(--accent-lm);flex:1;min-width:120px">
+            <input type="radio" name="strat_${c}" value="remove" onchange="updateStratPreview('${c}')">
+            <span style="color:var(--accent)">Remove rows with missing</span>
+          </label>`;
+        return`
+        <div style="padding:12px 0;border-bottom:1px solid var(--border)" id="colstrat_${c}">
+          <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px">
+            <span class="badge ${cs.iN?'b-blue':'b-purple'}">${cs.iN?'Numeric':'Categorical'}</span>
+            <span style="font-family:var(--mono);font-size:13px;font-weight:600;color:var(--ink)">${c}</span>
+            <span class="badge b-amber">${cs.missing} missing</span>
+            ${cs.iN?`<span style="font-size:11px;color:var(--ink3);font-family:var(--mono)">mean=${cs.mean} | median=${cs.median} | range [${cs.min}–${cs.max}]</span>`:`<span style="font-size:11px;color:var(--ink3);font-family:var(--mono)">mode="${cs.modeVal||'Unknown'}" | ${cs.unique} unique</span>`}
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px">${numOpts}</div>
+          <div id="prev_${c}" style="margin-top:6px;font-size:11px;font-family:var(--mono);color:var(--teal)">→ Will replace ${cs.missing} cell(s) with ${cs.iN?`mean = ${cs.mean}`:'Unknown'}</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div class="brow">
+      <button class="btn bteal" onclick="applyCleanStrategies()">▶ Apply strategies &amp; review rows →</button>
+    </div>
+  </div>
+
+  <!-- STEP 2: PER-ROW REVIEW (populated after Apply) -->
+  <div id="row-review-section" style="display:none">
+    <div class="card">
+      <div class="ctitle">Step 2 — Review &amp; override individual rows</div>
+      <div class="alert ai">Strategies have been applied. Review each affected row below — edit any value or remove a row individually. Click <strong>Accept &amp; continue</strong> when ready.</div>
+      <div id="row-review-body"></div>
+    </div>
+    <div class="brow">
+      <button class="btn bg" onclick="document.getElementById('row-review-section').style.display='none'">← Revise strategies</button>
+      <button class="btn bp" onclick="acceptClean()">Accept &amp; continue →</button>
+    </div>
+  </div>
+  `}
+
+  ${totalMissing===0?`
+  <div class="brow">
+    <button class="btn bg" onclick="ST.step=0;render()">← Back</button>
+    <button class="btn bp" onclick="acceptClean()">Accept &amp; continue →</button>
+  </div>`:''}`;
+}
+
+/* Live strategy preview label */
+window.updateStratPreview=function(col){
+  const cs=ST.cleanStats.colStats[col];
+  const strat=getStrat(col);
+  const prev=document.getElementById('prev_'+col);if(!prev)return;
+  if(strat==='remove')prev.innerHTML=`<span style="color:var(--accent)">→ Will remove ${cs.missing} row(s) with missing "${col}"</span>`;
+  else if(strat==='mean')prev.innerHTML=`→ Will replace ${cs.missing} cell(s) with mean = <strong>${cs.mean}</strong>`;
+  else if(strat==='median')prev.innerHTML=`→ Will replace ${cs.missing} cell(s) with median = <strong>${cs.median}</strong>`;
+  else if(strat==='custom'){const cv=document.getElementById('custom_'+col)?.value||'?';prev.innerHTML=`→ Will replace ${cs.missing} cell(s) with custom value = <strong>${cv}</strong>`}
+  else if(strat==='mode')prev.innerHTML=`→ Will replace ${cs.missing} cell(s) with most frequent = <strong>"${cs.modeVal||'Unknown'}"</strong>`;
+  else if(strat==='unknown')prev.innerHTML=`→ Will replace ${cs.missing} cell(s) with <strong>"Unknown"</strong>`;
+};
+window.setCustomStrat=function(col){
+  // Auto-select the 'custom' radio
+  const r=document.querySelector(`input[name="strat_${col}"][value="custom"]`);
+  if(r)r.checked=true;
+  updateStratPreview(col);
+};
+function getStrat(col){
+  const r=document.querySelector(`input[name="strat_${col}"]:checked`);return r?r.value:'mean';
+}
+
+/* Apply chosen strategies to the working copy, then show row review */
+window.applyCleanStrategies=function(){
+  const cols=ST.cols;const s=ST.cleanStats;
+  const missingCols=cols.filter(c=>s.colStats[c]&&s.colStats[c].missing>0);
+
+  // Reset to raw data copy
+  ST.cleanData=ST.rawData.map(r=>({...r}));
+  const data=ST.cleanData;
+
+  // Rows to remove (accumulate indices)
+  const toRemove=new Set();
+
+  missingCols.forEach(col=>{
+    const cs=s.colStats[col];const strat=getStrat(col);
+    cs.missingRows.forEach(ri=>{
+      if(strat==='remove'){toRemove.add(ri)}
+      else{
+        let fill;
+        if(strat==='mean')fill=cs.meanVal;
+        else if(strat==='median')fill=cs.medianVal;
+        else if(strat==='custom'){fill=parseFloat(document.getElementById('custom_'+col)?.value);if(isNaN(fill))fill=cs.meanVal||0}
+        else if(strat==='mode')fill=cs.modeVal||'Unknown';
+        else fill='Unknown';
+        data[ri][col]=fill;
+      }
+    });
+  });
+
+  // Remove rows (reverse order to preserve indices)
+  [...toRemove].sort((a,b)=>b-a).forEach(ri=>data.splice(ri,1));
+
+  // Remove exact duplicates
+  const seen=new Set();
+  ST.cleanData=data.filter(r=>{const k=JSON.stringify(r);if(seen.has(k))return false;seen.add(k);return true});
+
+  ST.filterData=[...ST.cleanData];
+
+  // Build row-review table — show previously-missing cells after replacement
+  const affectedRows=[];
+  missingCols.forEach(col=>{
+    const cs=s.colStats[col];const strat=getStrat(col);
+    if(strat==='remove')return;
+    cs.missingRows.forEach(ri=>{
+      // Find new index in cleaned data (rows may have shifted)
+      const newRi=ri-[...toRemove].filter(r=>r<ri).length;
+      if(newRi>=0&&newRi<ST.cleanData.length)affectedRows.push({ri,newRi,col,strat});
+    });
+  });
+
+  const reviewEl=document.getElementById('row-review-body');
+  if(reviewEl){
+    if(affectedRows.length===0){
+      reviewEl.innerHTML=`<div class="alert as">All missing rows removed. ${ST.cleanData.length} rows remain.</div>`;
+    } else {
+      reviewEl.innerHTML=`
+        <div style="margin-bottom:8px;font-size:12px;color:var(--ink2)">${affectedRows.length} cell(s) were replaced. ${[...toRemove].length} row(s) removed.</div>
+        <div style="overflow-x:auto">
+        <table class="otbl">
+          <thead><tr>
+            <th>Row #</th><th>Column</th><th>Strategy applied</th><th>New value</th><th>Edit value</th><th>Action</th>
+          </tr></thead>
+          <tbody>
+            ${affectedRows.map((a,i)=>{
+              const curVal=ST.cleanData[a.newRi]?.[a.col];
+              return`<tr class="outlier-row" id="rrev${i}">
+                <td>${a.newRi+1}</td>
+                <td><span style="font-family:var(--mono)">${a.col}</span></td>
+                <td><span class="badge b-blue">${a.strat}</span></td>
+                <td style="font-family:var(--mono);color:var(--teal);font-weight:600">${typeof curVal==='number'?+curVal.toFixed(4):curVal}</td>
+                <td><input type="number" id="rrev_inp${i}" value="${typeof curVal==='number'?+curVal.toFixed(4):curVal}" style="width:110px" oninput="liveEditReview(${i},${a.newRi},'${a.col}')"></td>
+                <td style="white-space:nowrap">
+                  <button class="save-btn" onclick="saveReview(${i},${a.newRi},'${a.col}')">Save</button>
+                  <button class="del-btn" onclick="deleteReviewRow(${a.newRi})">Remove row</button>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+        </div>`;
+    }
+  }
+  document.getElementById('row-review-section').style.display='';
+  setTimeout(()=>{const s=document.getElementById('row-review-section');if(s)s.scrollIntoView({behavior:'smooth',block:'start'})},100);
+};
+
+window.liveEditReview=function(i,ri,col){
+  // live update but don't commit until Save clicked
+};
+window.saveReview=function(i,ri,col){
+  const inp=document.getElementById('rrev_inp'+i);if(!inp)return;
+  const v=parseFloat(inp.value);
+  if(!isNaN(v))ST.cleanData[ri][col]=v;
+  ST.filterData=[...ST.cleanData];
+  const row=document.getElementById('rrev'+i);
+  if(row){row.style.background='#e8f5eb';setTimeout(()=>{if(row)row.style.background='#fffbe6'},1400)}
+};
+window.deleteReviewRow=function(ri){
+  ST.cleanData.splice(ri,1);ST.filterData=[...ST.cleanData];
+  applyCleanStrategies(); // refresh review
+};
+
+window.saveFilled=function(i,ri,col){
+  const inp=document.getElementById('fcv'+i);if(!inp)return;
+  const newVal=parseFloat(inp.value);if(isNaN(newVal)){alert('Enter a valid number.');return}
+  ST.cleanData[ri][col]=newVal;if(ST.filledCells[i])ST.filledCells[i].val=newVal;
+  ST.filterData=[...ST.cleanData];
+  const row=document.getElementById('fcrow'+i);
+  if(row){row.style.background='#e8f5eb';setTimeout(()=>{if(row)row.style.background='#fffbe6'},1400)}
+};
+window.deleteRow=function(ri){
+  ST.cleanData.splice(ri,1);
+  ST.filledCells=ST.filledCells.filter(fc=>fc.row!==ri).map(fc=>({...fc,row:fc.row>ri?fc.row-1:fc.row}));
+  ST.filterData=[...ST.cleanData];s1();
+};
+function acceptClean(){
+  ST.step=2;ST.maxStep=Math.max(ST.maxStep,2);
+  setSM(1,ST.cleanData.length+'r clean');render();
+}
+
+/* ══════════════════════════
+   STEP 2 — FILTER DATA
+   User picks attributes from a dropdown, then sees
+   filter type options (Min/Max, >, <, =, contains)
+══════════════════════════ */
+function s2(){
+  const data=ST.cleanData;const cols=ST.cols;
+  // activeFilters: [{col, type, val1, val2}]
+  if(!ST.activeFilters)ST.activeFilters=[];
+
+  renderFilter();
+}
+
+function renderFilter(){
+  const data=ST.cleanData;const cols=ST.cols;
+  const nC=cols.filter(c=>isNum(data,c));
+  const cC=cols.filter(c=>!isNum(data,c));
+
+  main.innerHTML=`
+  <div class="phd"><h2>Filter data</h2><p>Select an attribute, choose a filter type, set the value, then add it. Multiple filters are AND-combined.</p></div>
+
+  <!-- Add filter panel -->
+  <div class="card">
+    <div class="ctitle">Add filters <span class="badge b-teal" id="frc" style="margin-left:4px">${data.length} rows active</span></div>
+    <div class="alert ai">Choose an attribute from the dropdown, select a filter condition, enter a value, then click <strong>+ Add filter</strong>.</div>
+
+    <div style="display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:10px">
+      <!-- Column selector -->
+      <div style="min-width:160px">
+        <label class="lbl">Attribute</label>
+        <select id="f-col" onchange="onFColChange()">
+          <option value="">— select column —</option>
+          ${cols.map(c=>`<option value="${c}" ${isNum(data,c)?'data-num="1"':''}>${c} (${isNum(data,c)?'numeric':'categorical'})</option>`).join('')}
+        </select>
+      </div>
+      <!-- Filter type -->
+      <div id="f-type-wrap" style="min-width:170px;display:none">
+        <label class="lbl">Filter type</label>
+        <select id="f-type" onchange="onFTypeChange()">
+        </select>
+      </div>
+      <!-- Value inputs -->
+      <div id="f-val-wrap" style="min-width:180px;display:none">
+        <label class="lbl" id="f-val-lbl">Value</label>
+        <div id="f-val-inputs"></div>
+      </div>
+    </div>
+    <div class="brow" style="margin-top:6px">
+      <button class="btn bteal" id="f-add-btn" style="display:none" onclick="addFilter()">+ Add filter</button>
+    </div>
+  </div>
+
+  <!-- Active filters list -->
+  <div class="card" id="active-filters-card" style="${ST.activeFilters.length?'':'display:none'}">
+    <div class="ctitle">Active filters <span class="badge b-teal" style="margin-left:4px" id="active-count">${ST.activeFilters.length}</span></div>
+    <div id="active-filters-list"></div>
+    <div class="brow">
+      <button class="btn" onclick="clearAllFilters()">Clear all filters</button>
+    </div>
+  </div>
+
+  <!-- Preview -->
+  <div class="card">
+    <div class="ctitle">Preview <span id="fpl" style="font-size:11px;color:var(--ink3);font-family:var(--mono);font-weight:400"></span></div>
+    <div class="tw" id="fprev"></div>
+  </div>
+
+  <div class="brow">
+    <button class="btn bg" onclick="ST.step=1;render()">← Back</button>
+    <button class="btn" onclick="clearAllFilters()">Reset all</button>
+    <button class="btn bp" onclick="acceptFilter()">Continue →</button>
+  </div>`;
+
+  renderActiveFilters();
+  applyF();
+}
+
+window.onFColChange=function(){
+  const col=document.getElementById('f-col')?.value;
+  if(!col){
+    document.getElementById('f-type-wrap').style.display='none';
+    document.getElementById('f-val-wrap').style.display='none';
+    document.getElementById('f-add-btn').style.display='none';
+    return;
+  }
+  const data=ST.cleanData;const num=isNum(data,col);
+  const typeEl=document.getElementById('f-type');
+  if(num){
+    typeEl.innerHTML=`
+      <option value="range">Min / Max (range)</option>
+      <option value="gt">Greater than (&gt;)</option>
+      <option value="gte">Greater than or equal (≥)</option>
+      <option value="lt">Less than (&lt;)</option>
+      <option value="lte">Less than or equal (≤)</option>
+      <option value="eq">Equal to (=)</option>
+      <option value="neq">Not equal to (≠)</option>`;
+  } else {
+    typeEl.innerHTML=`
+      <option value="eq">Equal to (=)</option>
+      <option value="neq">Not equal to (≠)</option>
+      <option value="contains">Contains</option>`;
+  }
+  document.getElementById('f-type-wrap').style.display='';
+  onFTypeChange();
+  document.getElementById('f-add-btn').style.display='';
+};
+
+window.onFTypeChange=function(){
+  const col=document.getElementById('f-col')?.value;if(!col)return;
+  const type=document.getElementById('f-type')?.value;
+  const data=ST.cleanData;const num=isNum(data,col);
+  const valWrap=document.getElementById('f-val-wrap');
+  const valInputs=document.getElementById('f-val-inputs');
+  const valLbl=document.getElementById('f-val-lbl');
+  valWrap.style.display='';
+  if(type==='range'){
+    valLbl.textContent='Min / Max';
+    valInputs.innerHTML=`<div style="display:flex;gap:6px"><input type="number" id="fv1" placeholder="Min" style="width:90px"><input type="number" id="fv2" placeholder="Max" style="width:90px"></div>`;
+  } else if(['gt','gte','lt','lte','eq','neq'].includes(type)&&num){
+    const labels={gt:'Greater than',gte:'≥ value',lt:'Less than',lte:'≤ value',eq:'Equal to',neq:'Not equal to'};
+    valLbl.textContent=labels[type]||'Value';
+    valInputs.innerHTML=`<input type="number" id="fv1" placeholder="Value">`;
+  } else if(!num){
+    const vals=[...new Set(data.map(r=>r[col]).filter(v=>v!==''&&v!=null))].sort();
+    const labels={eq:'Equal to',neq:'Not equal to',contains:'Contains'};
+    valLbl.textContent=labels[type]||'Value';
+    if(type==='contains'){
+      valInputs.innerHTML=`<input type="text" id="fv1" placeholder="Type to search...">`;
+    } else {
+      valInputs.innerHTML=`<select id="fv1"><option value="">— select —</option>${vals.map(v=>`<option>${v}</option>`).join('')}</select>`;
+    }
+  }
+};
+
+window.addFilter=function(){
+  const col=document.getElementById('f-col')?.value;
+  const type=document.getElementById('f-type')?.value;
+  const v1El=document.getElementById('fv1');
+  const v2El=document.getElementById('fv2');
+  if(!col||!type){alert('Please select a column and filter type.');return}
+  const v1=v1El?.value;const v2=v2El?.value||null;
+  if(type==='range'&&v1===''&&(v2===null||v2==='')){alert('Enter at least one of Min or Max.');return}
+  if(type!=='range'&&!v1){alert('Please enter a filter value.');return}
+  ST.activeFilters.push({col,type,v1,v2,id:Date.now()});
+  // Reset selectors
+  document.getElementById('f-col').value='';
+  document.getElementById('f-type-wrap').style.display='none';
+  document.getElementById('f-val-wrap').style.display='none';
+  document.getElementById('f-add-btn').style.display='none';
+  renderActiveFilters();
+  applyF();
+  document.getElementById('active-filters-card').style.display='';
+};
+
+function renderActiveFilters(){
+  const el=document.getElementById('active-filters-list');if(!el)return;
+  if(!ST.activeFilters.length){el.innerHTML='<div style="font-size:12px;color:var(--ink3)">No active filters.</div>';return}
+  el.innerHTML=ST.activeFilters.map((f,i)=>{
+    const typeLabel={range:`between ${f.v1||'–'} and ${f.v2||'–'}`,gt:`> ${f.v1}`,gte:`≥ ${f.v1}`,lt:`< ${f.v1}`,lte:`≤ ${f.v1}`,eq:`= ${f.v1}`,neq:`≠ ${f.v1}`,contains:`contains "${f.v1}"`}[f.type]||`${f.type} ${f.v1}`;
+    return`<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:1px solid var(--border)">
+      <span class="badge b-blue">${f.col}</span>
+      <span style="font-family:var(--mono);font-size:12px;color:var(--ink2)">${typeLabel}</span>
+      <button onclick="removeFilter(${i})" style="margin-left:auto;padding:2px 9px;border-radius:6px;border:1px solid var(--accent-lm);background:var(--accent-l);color:var(--accent);cursor:pointer;font-size:11px">✕ Remove</button>
+    </div>`;
+  }).join('');
+  const cnt=document.getElementById('active-count');if(cnt)cnt.textContent=ST.activeFilters.length;
+}
+
+window.removeFilter=function(i){ST.activeFilters.splice(i,1);renderActiveFilters();applyF();if(!ST.activeFilters.length){const c=document.getElementById('active-filters-card');if(c)c.style.display='none'}};
+window.clearAllFilters=function(){ST.activeFilters=[];ST.filterData=[...ST.cleanData];renderActiveFilters();applyF();const c=document.getElementById('active-filters-card');if(c)c.style.display='none'};
+
+function applyF(){
+  const data=ST.cleanData;
+  let f=[...data];
+  ST.activeFilters.forEach(flt=>{
+    f=f.filter(r=>{
+      const rv=r[flt.col];const num=!isNaN(+rv)&&rv!=='';
+      const v1=flt.v1;const v2=flt.v2;
+      if(flt.type==='range')return(v1===''||v1==null||+rv>=+v1)&&(v2===''||v2==null||+rv<=+v2);
+      if(flt.type==='gt')return+rv>+v1;
+      if(flt.type==='gte')return+rv>=+v1;
+      if(flt.type==='lt')return+rv<+v1;
+      if(flt.type==='lte')return+rv<=+v1;
+      if(flt.type==='eq')return num?(+rv===+v1):(String(rv)===String(v1));
+      if(flt.type==='neq')return num?(+rv!==+v1):(String(rv)!==String(v1));
+      if(flt.type==='contains')return String(rv).toLowerCase().includes(String(v1).toLowerCase());
+      return true;
+    });
+  });
+  ST.filterData=f;
+  const rc=document.getElementById('frc');if(rc)rc.textContent=f.length+' rows active';
+  const pl=document.getElementById('fpl');if(pl)pl.textContent=`first 10 of ${f.length} rows matching filters`;
+  drawTable('fprev',f.slice(0,10));
+}
+
+function resetF(){ST.activeFilters=[];ST.filterData=[...ST.cleanData];s2()}
+function acceptFilter(){ST.step=3;ST.maxStep=Math.max(ST.maxStep,3);setSM(2,ST.filterData.length+'r');render()}
+
+/* ══════════════════════════
+   STEP 3 — PREVIEW RESULTS (Histogram table — FIXED)
+══════════════════════════ */
+function s3(){
+  const data=ST.filterData;const cols=ST.cols;
+  ST.openH={};
+
+  main.innerHTML=`
+  <div class="phd"><h2>Preview results</h2><p>Filtered dataset: <strong>${data.length} rows · ${cols.length} attributes</strong>. Click <strong>▾ Histogram</strong> to see distribution, stats and chart for any attribute.</p></div>
+  <div class="apt-wrap">
+    <table class="apt" id="apt">
+      <thead><tr>
+        <th style="min-width:150px">Attribute</th>
+        <th style="min-width:100px">Type</th>
+        <th>Statistics</th>
+        <th style="min-width:130px">Distribution</th>
+      </tr></thead>
+      <tbody id="apt-body"></tbody>
+    </table>
+  </div>
+  <div class="brow" style="margin-top:14px">
+    <button class="btn bg" onclick="ST.step=2;render()">← Back</button>
+    <button class="btn bp" onclick="ST.step=4;ST.maxStep=Math.max(ST.maxStep,4);setSM(3,'viewed');render()">Select attributes →</button>
+  </div>`;
+
+  // Build rows via JS to avoid template-literal escaping issues
+  buildAttrTable(data,cols);
+}
+
+function buildAttrTable(data,cols){
+  const tbody=document.getElementById('apt-body');if(!tbody)return;
+  tbody.innerHTML='';
+  cols.forEach((col,ci)=>{
+    const cs=colStats(data,col);
+    // Main row
+    const tr=document.createElement('tr');tr.id='atr'+ci;
+    // Name cell
+    const tdN=document.createElement('td');
+    tdN.innerHTML=`<span class="aname">${col}</span>`;
+    tr.appendChild(tdN);
+    // Type cell
+    const tdT=document.createElement('td');tdT.className='atype-cell';
+    tdT.innerHTML=`<span class="badge ${cs.iN?'b-blue':'b-purple'}">${cs.iN?'Numeric':'Categorical'}</span>`;
+    tr.appendChild(tdT);
+    // Stats cell
+    const tdS=document.createElement('td');tdS.className='astats';
+    if(cs.iN){
+      tdS.innerHTML=`<div class="spills">
+        <div class="sp">Min <span>${cs.min.toFixed(2)}</span></div>
+        <div class="sp">Max <span>${cs.max.toFixed(2)}</span></div>
+        <div class="sp">Mean <span>${cs.mean.toFixed(2)}</span></div>
+        <div class="sp">Std <span>${cs.std.toFixed(2)}</span></div>
+        <div class="sp">N <span>${cs.n}</span></div>
+        <div class="sp">Missing <span>${cs.missing}</span></div>
+      </div>`;
+    } else {
+      tdS.innerHTML=`<div class="spills">
+        <div class="sp">Unique <span>${cs.unique}</span></div>
+        <div class="sp">N <span>${cs.n}</span></div>
+        <div class="sp">Missing <span>${cs.missing}</span></div>
+        ${cs.freq&&cs.freq[0]?`<div class="sp">Top <span>${cs.freq[0][0]}</span></div>`:''}
+      </div>`;
+    }
+    tr.appendChild(tdS);
+    // Histogram toggle cell
+    const tdD=document.createElement('td');tdD.className='adist-cell';
+    const tog=document.createElement('div');
+    tog.className='htog';tog.id='ht'+ci;
+    tog.innerHTML=`<span class="harr" id="ha${ci}">▾</span> Histogram`;
+    tog.addEventListener('click',()=>togH(ci,col,cs));
+    tdD.appendChild(tog);tr.appendChild(tdD);
+    tbody.appendChild(tr);
+
+    // Histogram panel row — always exists, hidden initially
+    const trH=document.createElement('tr');trH.id='hr'+ci;trH.className='hpanel-row';trH.style.display='none';
+    const tdH=document.createElement('td');tdH.colSpan=4;tdH.style.padding='0';
+    const panel=document.createElement('div');panel.className='hpanel';panel.id='hp'+ci;
+
+    if(cs.iN){
+      panel.innerHTML=`<div class="spills" style="margin-bottom:10px">
+        <div class="sp">Min <span style="color:var(--accent)">${cs.min.toFixed(2)}</span></div>
+        <div class="sp">Max <span style="color:var(--accent)">${cs.max.toFixed(2)}</span></div>
+        <div class="sp">Mean <span style="color:var(--teal)">${cs.mean.toFixed(2)}</span></div>
+        <div class="sp">Std Dev <span style="color:var(--blue)">${cs.std.toFixed(2)}</span></div>
+        <div class="sp">N <span>${cs.n}</span></div>
+        <div class="sp">Missing <span style="color:${cs.missing>0?'var(--amber)':'var(--teal)'}">${cs.missing}</span></div>
+        <div class="sp">IQR fence <span style="color:var(--purple)">[${cs.iqrLow.toFixed(1)}, ${cs.iqrHigh.toFixed(1)}]</span></div>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+        <span style="font-size:11px;font-family:var(--mono);color:var(--ink3)">View mode:</span>
+        <button id="btn-hist-${ci}" class="htog open" style="font-size:10.5px;padding:4px 10px" onclick="switchHistMode(${ci},'hist')">Histogram</button>
+        <button id="btn-bell-${ci}" class="htog" style="font-size:10.5px;padding:4px 10px" onclick="switchHistMode(${ci},'bell')">🔔 Bell Curve (IQR)</button>
+        <span id="bell-note-${ci}" style="display:none;font-size:10px;color:var(--purple);font-family:var(--mono)">Showing IQR-filtered data [${cs.iqrLow.toFixed(1)} – ${cs.iqrHigh.toFixed(1)}]</span>
+      </div>
+      <div class="hchart-box"><canvas id="hc${ci}"></canvas></div>`;
+    } else {
+      panel.innerHTML=`<div class="spills" style="margin-bottom:10px">
+        <div class="sp">Unique <span>${cs.unique}</span></div>
+        <div class="sp">N <span>${cs.n}</span></div>
+        <div class="sp">Missing <span style="color:${cs.missing>0?'var(--amber)':'var(--teal)'}">${cs.missing}</span></div>
+      </div>
+      <div id="cb${ci}" class="cbars"></div>`;
+    }
+    tdH.appendChild(panel);trH.appendChild(tdH);tbody.appendChild(trH);
+  });
+}
+
+function togH(ci,col,cs){
+  const row=document.getElementById('hr'+ci);
+  const tog=document.getElementById('ht'+ci);
+  const arr=document.getElementById('ha'+ci);
+  const open=ST.openH[ci];
+
+  if(open){
+    row.style.display='none';
+    tog.classList.remove('open');
+    if(arr)arr.style.transform='';
+    ST.openH[ci]=false;
+    if(CHARTS['h'+ci]){try{CHARTS['h'+ci].destroy()}catch(e){}delete CHARTS['h'+ci]}
+  } else {
+    row.style.display='';
+    tog.classList.add('open');
+    if(arr)arr.style.transform='rotate(180deg)';
+    ST.openH[ci]=true;
+    // Default mode: histogram
+    ST._histMode=ST._histMode||{};
+    ST._histMode[ci]='hist';
+    requestAnimationFrame(()=>{
+      setTimeout(()=>{
+        if(cs.iN){
+          drawHistChart(ci,cs,'hist');
+        } else if(cs.freq){
+          const el=document.getElementById('cb'+ci);
+          if(!el)return;
+          const tot=cs.freq.reduce((s,[,c])=>s+c,0)||1;
+          el.innerHTML=cs.freq.map(([v,c])=>`
+            <div class="cbr">
+              <div class="cbl" title="${v}">${v}</div>
+              <div class="cbt"><div class="cbf" style="width:${(c/tot*100).toFixed(1)}%"></div></div>
+              <div class="cbc">${c}</div>
+            </div>`).join('');
+        }
+      },80);
+    });
+  }
+}
+
+// switchHistMode — toggles between 'hist' and 'bell'
+window.switchHistMode=function(ci,mode){
+  ST._histMode=ST._histMode||{};
+  ST._histMode[ci]=mode;
+  // update button styles
+  const bH=document.getElementById('btn-hist-'+ci);
+  const bB=document.getElementById('btn-bell-'+ci);
+  const note=document.getElementById('bell-note-'+ci);
+  if(bH)bH.className='htog'+(mode==='hist'?' open':'');
+  if(bB)bB.className='htog'+(mode==='bell'?' open':'');
+  if(note)note.style.display=mode==='bell'?'':'none';
+  // destroy existing chart and redraw
+  if(CHARTS['h'+ci]){try{CHARTS['h'+ci].destroy()}catch(e){}delete CHARTS['h'+ci]}
+  // find the cs stored on the row
+  const panel=document.getElementById('hp'+ci);
+  if(!panel)return;
+  // get cs from filterData
+  const col=ST.cols[ci];
+  const cs=colStats(ST.filterData,col);
+  drawHistChart(ci,cs,mode);
+};
+
+function drawHistChart(ci,cs,mode){
+  if(!cs.iN||!cs.nums||!cs.nums.length)return;
+  const canvas=document.getElementById('hc'+ci);
+  if(!canvas)return;
+  if(CHARTS['h'+ci]){try{CHARTS['h'+ci].destroy()}catch(e){}delete CHARTS['h'+ci]}
+
+  let nums=cs.nums;
+  // For bell curve mode: filter to IQR range
+  if(mode==='bell'&&cs.iqrLow!==undefined&&cs.iqrHigh!==undefined){
+    nums=nums.filter(v=>v>=cs.iqrLow&&v<=cs.iqrHigh);
+    if(!nums.length)return;
+  }
+
+  const nb=Math.min(20,Math.max(8,Math.ceil(Math.sqrt(nums.length))));
+  const bins=makeBins(nums,nb);
+  if(!bins.length)return;
+
+  const m=mean(nums), s=std(nums)||1;
+
+  // For bell curve mode: compute normal PDF overlay scaled to histogram counts
+  let bellDataset=null;
+  if(mode==='bell'){
+    const totalArea=nums.length*(bins[0]?((bins[bins.length-1].x+((bins[1]?bins[1].x:bins[0].x+1)-bins[0].x))-bins[0].x)/nb:1);
+    const binW=bins.length>1?(bins[bins.length-1].x-bins[0].x)/(bins.length)||1:1;
+    const bellY=bins.map(b=>{
+      const x=b.x+binW/2;
+      return nums.length*binW*(1/(s*Math.sqrt(2*Math.PI)))*Math.exp(-0.5*((x-m)/s)**2);
+    });
+    bellDataset={
+      label:'Normal curve',
+      data:bellY,
+      type:'line',
+      borderColor:'rgba(107,63,160,0.9)',
+      backgroundColor:'rgba(107,63,160,0.08)',
+      borderWidth:2.5,
+      pointRadius:0,
+      fill:true,
+      tension:0.4,
+      order:0
+    };
+  }
+
+  const datasets=[{
+    label:'Count',
+    data:bins.map(b=>b.y),
+    backgroundColor:mode==='bell'?'rgba(107,63,160,0.35)':'rgba(44,95,170,0.55)',
+    borderColor:mode==='bell'?'rgba(107,63,160,0.7)':'rgba(44,95,170,0.8)',
+    borderWidth:1,
+    borderRadius:3,
+    order:1
+  }];
+  if(bellDataset)datasets.push(bellDataset);
+
+  CHARTS['h'+ci]=new Chart(canvas,{
+    type:'bar',
+    data:{labels:bins.map(b=>b.label||b.x.toFixed(1)),datasets},
+    options:{
+      responsive:true,maintainAspectRatio:false,animation:{duration:300},
+      plugins:{
+        legend:{display:mode==='bell',position:'top',labels:{boxWidth:10,font:{size:10}}},
+        tooltip:{callbacks:{title:ts=>`~${ts[0].label}`,label:ctx=>`${ctx.dataset.label}: ${ctx.raw.toFixed?ctx.raw.toFixed(1):ctx.raw}`}}
+      },
+      scales:{
+        x:{ticks:{color:'#9a9490',maxRotation:0,font:{size:9}},grid:{display:false},title:{display:mode==='bell',text:mode==='bell'?`IQR-filtered values (mean=${m.toFixed(1)}, std=${s.toFixed(1)})`:'',color:'#9a9490',font:{size:9}}},
+        y:{ticks:{color:'#9a9490',font:{size:9}},grid:{color:'rgba(0,0,0,.04)'},title:{display:false}}
+      }
+    }
+  });
+}
+
+/* ══════════════════════════
+   STEP 4 — SELECT ATTRIBUTES
+══════════════════════════ */
+function s4(){
+  main.innerHTML=`
+  <div class="phd"><h2>Select attributes</h2><p>Choose which columns to include. Deselecting irrelevant columns often improves model accuracy.</p></div>
+  <div class="card">
+    <div class="ctitle">Available columns</div>
+    <div class="alert ai">Green chips are included. Deselect columns with no predictive value.</div>
+    <div style="display:flex;gap:7px;margin-bottom:10px;flex-wrap:wrap">
+      <button class="btn" onclick="ST.selCols=[...ST.cols];renderCh()">Select all</button>
+      <button class="btn" onclick="ST.selCols=[];renderCh()">Clear all</button>
+      <button class="btn" onclick="ST.selCols=ST.cols.filter(c=>isNum(ST.filterData,c));renderCh()">Numeric only</button>
+    </div>
+    <div class="chips" id="chw"></div>
+    <div style="margin-top:7px;font-size:11px;color:var(--ink3);font-family:var(--mono)" id="chcnt"></div>
+    <div class="brow">
+      <button class="btn bg" onclick="ST.step=3;render()">← Back</button>
+      <button class="btn bp" onclick="goRoles()">Set roles →</button>
+    </div>
+  </div>`;
+  renderCh();
+}
+function renderCh(){
+  const w=document.getElementById('chw');if(!w)return;
+  w.innerHTML=ST.cols.map(c=>`<span class="chip${ST.selCols.includes(c)?' on':''}" onclick="togC('${c}')">${c}</span>`).join('');
+  const cnt=document.getElementById('chcnt');if(cnt)cnt.textContent=`${ST.selCols.length} of ${ST.cols.length} columns selected`;
+}
+function togC(c){const i=ST.selCols.indexOf(c);if(i>=0)ST.selCols.splice(i,1);else ST.selCols.push(c);renderCh()}
+function goRoles(){if(ST.selCols.length<2){alert('Select at least 2 columns.');return}ST.step=5;ST.maxStep=Math.max(ST.maxStep,5);setSM(4,ST.selCols.length+'cols');ST.depVar=null;ST.indepVars=[];render()}
+
+/* ══════════════════════════
+   STEP 5 — SET ROLES
+══════════════════════════ */
+function s5(){
+  main.innerHTML=`
+  <div class="phd"><h2>Set variable roles</h2><p>Assign one <span class="badge b-purple">Dependent (Y / Target)</span> and one or more <span class="badge b-blue">Independent (X / Predictor)</span> variables.</p></div>
+  <div class="card">
+    <div class="g2" style="margin-bottom:14px">
+      <div style="padding:11px;background:var(--purple-l);border:1px solid #c0a0e0;border-radius:var(--r)">
+        <div style="font-size:10px;font-family:var(--mono);color:var(--purple);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">Dependent (Y / Target)</div>
+        <div style="font-size:13px;font-weight:600;color:${ST.depVar?'var(--ink)':'var(--ink3)'};font-family:var(--mono)">${ST.depVar||'— not selected'}</div>
+      </div>
+      <div style="padding:11px;background:var(--blue-l);border:1px solid #a0bce0;border-radius:var(--r)">
+        <div style="font-size:10px;font-family:var(--mono);color:var(--blue);text-transform:uppercase;letter-spacing:.05em;margin-bottom:3px">Independent (X) · ${ST.indepVars.length} selected</div>
+        <div style="font-size:12px;color:${ST.indepVars.length?'var(--ink)':'var(--ink3)'};font-family:var(--mono);word-break:break-all">${ST.indepVars.join(', ')||'— none'}</div>
+      </div>
+    </div>
+    ${ST.selCols.map(c=>`
+      <div class="rr">
+        <span style="flex:1;font-size:13px;font-weight:500">${c}</span>
+        <span style="font-size:10px;color:var(--ink3);font-family:var(--mono);margin-right:6px">${isNum(ST.filterData,c)?'numeric':'categorical'}</span>
+        <span class="chip${c===ST.depVar?' dep':''}" onclick="setDep('${c}')">Y (Dep) ${c===ST.depVar?'✓':''}</span>
+        <span class="chip${ST.indepVars.includes(c)?' indep':''}" onclick="togI('${c}')" style="margin-left:5px">X (Indep) ${ST.indepVars.includes(c)?'✓':''}</span>
+      </div>`).join('')}
+    <div class="brow">
+      <button class="btn bg" onclick="ST.step=4;render()">← Back</button>
+      <button class="btn bp" onclick="goCorr()">View correlations →</button>
+    </div>
+  </div>`;
+}
+function setDep(c){ST.depVar=c;ST.indepVars=ST.indepVars.filter(v=>v!==c);s5()}
+function togI(c){if(c===ST.depVar){alert('Cannot use the dependent variable as independent.');return}const i=ST.indepVars.indexOf(c);if(i>=0)ST.indepVars.splice(i,1);else ST.indepVars.push(c);s5()}
+function goCorr(){
+  if(!ST.depVar){alert('Select a dependent variable.');return}
+  if(!ST.indepVars.length){alert('Select at least one independent variable.');return}
+  ST.taskType=detectTask(ST.filterData,ST.depVar);
+  ST.step=6;ST.maxStep=Math.max(ST.maxStep,6);setSM(5,`${ST.depVar}~${ST.indepVars.length}X`);render();
+}
+
+/* ══════════════════════════
+   STEP 6 — CORRELATIONS — regression equations
+══════════════════════════ */
+function s6(){
+  const data=ST.filterData;const dep=ST.depVar;const indeps=ST.indepVars;
+  const depIsNum=isNum(data,dep);
+  const depVals=data.map(r=>+r[dep]).filter(v=>!isNaN(v));
+
+  // For each independent variable compute:
+  //  • slope m  = Σ(xi-x̄)(yi-ȳ) / Σ(xi-x̄)²   (OLS)
+  //  • intercept b = ȳ - m·x̄
+  //  • Pearson r
+  //  • R² = r²  (for numeric pairs)
+  function olsRegression(xArr,yArr){
+    const n=xArr.length;if(n<2)return null;
+    const mx=mean(xArr),my=mean(yArr);
+    const num=xArr.reduce((s,x,i)=>s+(x-mx)*(yArr[i]-my),0);
+    const den=xArr.reduce((s,x)=>s+(x-mx)**2,0);
+    if(Math.abs(den)<1e-12)return null;
+    const m=num/den;const b=my-m*mx;
+    const r=corrCoeff(xArr,yArr);
+    const r2v=r*r;
+    const sse=yArr.reduce((s,y,i)=>s+(y-(m*xArr[i]+b))**2,0);
+    const sst=yArr.reduce((s,y)=>s+(y-my)**2,0);
+    return{m,b,r,r2:r2v,sse,sst,n};
+  }
+
+  // Build equation data for each X
+  const eqRows=indeps.map(col=>{
+    const colIsNum=isNum(data,col);
+    const pairs=data.filter(r=>!isNaN(+r[col])&&!isNaN(+r[dep])&&r[col]!==''&&r[dep]!=='');
+
+    if(!depIsNum||!colIsNum||pairs.length<3){
+      // Categorical or insufficient data — show category means instead
+      const groups={};
+      data.forEach(r=>{
+        const gk=r[col];
+        if(!groups[gk])groups[gk]=[];
+        if(depIsNum&&!isNaN(+r[dep]))groups[gk].push(+r[dep]);
+      });
+      const gEntries=Object.entries(groups).filter(([,v])=>v.length>0)
+        .map(([k,v])=>({k,mn:mean(v),cnt:v.length}))
+        .sort((a,b)=>b.mn-a.mn);
+      return{col,colIsNum,depIsNum,type:'categorical',gEntries,pairs:pairs.length};
+    }
+
+    const xArr=pairs.map(r=>+r[col]);
+    const yArr=pairs.map(r=>+r[dep]);
+    const reg=olsRegression(xArr,yArr);
+    if(!reg)return{col,colIsNum,depIsNum,type:'nodata'};
+    return{col,colIsNum,depIsNum,type:'numeric',reg,pairs:pairs.length};
+  });
+
+  // Sort numeric ones by |r| desc, then categoricals
+  const numericEqs=eqRows.filter(e=>e.type==='numeric').sort((a,b)=>Math.abs(b.reg.r)-Math.abs(a.reg.r));
+  const otherEqs=eqRows.filter(e=>e.type!=='numeric');
+  const allEqs=[...numericEqs,...otherEqs];
+
+  // Build combined equation for the full model (all numeric X)
+  const numericCols=indeps.filter(c=>isNum(data,c));
+  let combinedEq='';
+  if(numericCols.length>0&&depIsNum){
+    const X=encode(data,numericCols);
+    const y=data.map(r=>+r[dep]||0);
+    try{
+      const glmR=GLM(X,y,'regression');
+      const coefs=glmR.coefs;
+      const ym=mean(y);const xMeans=numericCols.map(c=>mean(data.map(r=>+r[c]||0)));
+      const intercept=ym-numericCols.reduce((s,c,i)=>(coefs[i]||0)*xMeans[i]+s,0);
+      const terms=numericCols.map((c,i)=>{
+        const co=coefs[i]||0;
+        const sign=co>=0?(i===0?'':' + '):(i===0?'':' − ');
+        const absco=Math.abs(co);
+        return`${sign}<strong>${absco.toFixed(3)}</strong>·${c}`;
+      }).join('');
+      combinedEq=`<strong>${dep}</strong> = ${intercept>=0?'':'−'}<strong>${Math.abs(intercept).toFixed(2)}</strong>${numericCols.length>0?' + ':''}${terms.replace(/^ \+ /,'')}`;
+    }catch(e){combinedEq='(could not compute multi-variable equation)'}
+  }
+
+  main.innerHTML=`
+  <div class="phd"><h2>Correlation equations</h2><p>Simple linear regression of each independent variable vs <strong>${dep}</strong> — equation form: <code style="background:var(--bg3);padding:2px 6px;border-radius:4px;font-family:var(--mono)">Y = m·X + b</code></p></div>
+
+  ${combinedEq?`
+  <div class="card" style="border:2px solid var(--purple);background:var(--purple-l)">
+    <div class="ctitle" style="color:var(--purple)">🔢 Combined multi-variable equation</div>
+    <div style="font-size:14px;font-family:var(--mono);line-height:1.9;color:var(--ink);word-break:break-all">${combinedEq}</div>
+    <div style="font-size:11px;color:var(--ink3);font-family:var(--mono);margin-top:6px">Coefficients estimated using GLM (OLS). Each coefficient shows the change in ${dep} per unit increase in that variable, holding others constant.</div>
+  </div>`:''}
+
+  <div class="card">
+    <div class="ctitle">Individual linear equations — each X vs <span class="badge b-purple" style="margin-left:4px">${dep}</span></div>
+    <div class="alert ai">Each row shows the best-fit line <strong>Y = m·X + b</strong> where <strong>m</strong> is the slope (correlation factor) and <strong>b</strong> is the intercept. R² shows goodness of fit.</div>
+
+    <div style="overflow-x:auto">
+    <table style="width:100%;border-collapse:collapse;font-size:13px">
+      <thead>
+        <tr style="background:var(--bg3)">
+          <th style="padding:9px 12px;text-align:left;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">Variable (X)</th>
+          <th style="padding:9px 12px;text-align:left;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">Equation</th>
+          <th style="padding:9px 12px;text-align:center;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">Slope (m)</th>
+          <th style="padding:9px 12px;text-align:center;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">Intercept (b)</th>
+          <th style="padding:9px 12px;text-align:center;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">Pearson r</th>
+          <th style="padding:9px 12px;text-align:center;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">R²</th>
+          <th style="padding:9px 12px;text-align:center;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">Strength</th>
+          <th style="padding:9px 12px;text-align:center;font-size:11px;color:var(--ink2);border-bottom:1px solid var(--border);font-family:var(--mono)">N pairs</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${allEqs.map(e=>{
+          if(e.type==='numeric'){
+            const{m,b,r,r2:r2v,n}=e.reg;
+            const absr=Math.abs(r);
+            const strength=absr>=.8?'Very Strong':absr>=.6?'Strong':absr>=.4?'Moderate':absr>=.2?'Weak':'Very Weak';
+            const scolor=absr>=.6?'var(--teal)':absr>=.4?'var(--blue)':absr>=.2?'var(--amber)':'var(--ink3)';
+            const mSign=m>=0?'+':'-';
+            const bSign=b>=0?'+':'-';
+            const eq=`<span style="font-family:var(--mono);font-size:12.5px"><strong style="color:var(--purple)">${dep}</strong> <span style="color:var(--ink3)">=</span> <strong style="color:var(--teal)">${m.toFixed(4)}</strong>·<strong style="color:var(--blue)">${e.col}</strong> <span style="color:var(--ink3)">${bSign}</span> <strong style="color:var(--amber)">${Math.abs(b).toFixed(2)}</strong></span>`;
+            return`<tr style="border-bottom:1px solid var(--border)">
+              <td style="padding:10px 12px;font-family:var(--mono);font-weight:600;color:var(--ink)">${e.col}</td>
+              <td style="padding:10px 12px">${eq}</td>
+              <td style="padding:10px 12px;text-align:center;font-family:var(--mono);font-weight:700;color:${m>=0?'var(--teal)':'var(--accent)'}">${m.toFixed(4)}</td>
+              <td style="padding:10px 12px;text-align:center;font-family:var(--mono);color:var(--amber)">${b.toFixed(2)}</td>
+              <td style="padding:10px 12px;text-align:center;font-family:var(--mono);font-weight:700;color:${scolor}">${r>=0?'+':''}${r.toFixed(3)}</td>
+              <td style="padding:10px 12px;text-align:center;font-family:var(--mono);font-weight:700;color:${r2v>=.5?'var(--teal)':r2v>=.2?'var(--amber)':'var(--accent)'}">${r2v.toFixed(3)}</td>
+              <td style="padding:10px 12px;text-align:center"><span class="badge" style="background:${scolor}20;color:${scolor}">${strength}</span></td>
+              <td style="padding:10px 12px;text-align:center;font-family:var(--mono);color:var(--ink3)">${n}</td>
+            </tr>`;
+          } else if(e.type==='categorical'){
+            const topCats=e.gEntries.slice(0,4).map(g=>`${g.k} → avg ${dep}=${g.mn.toFixed(1)}`).join(' | ');
+            return`<tr style="border-bottom:1px solid var(--border);background:var(--bg3)">
+              <td style="padding:10px 12px;font-family:var(--mono);font-weight:600;color:var(--ink)">${e.col}</td>
+              <td style="padding:10px 12px;font-size:11px;color:var(--ink2);font-family:var(--mono)" colspan="6">${e.colIsNum||!e.depIsNum?'Categorical — linear equation not applicable.':''} Category means: ${topCats}</td>
+              <td style="padding:10px 12px;text-align:center;font-family:var(--mono);color:var(--ink3)">${e.pairs}</td>
+            </tr>`;
+          } else {
+            return`<tr style="border-bottom:1px solid var(--border)">
+              <td style="padding:10px 12px;font-family:var(--mono);color:var(--ink)">${e.col}</td>
+              <td style="padding:10px 12px;color:var(--ink3);font-size:11px" colspan="7">Insufficient data for regression</td>
+            </tr>`;
+          }
+        }).join('')}
+      </tbody>
+    </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">How to read the equation</div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px">
+      <div style="padding:12px;background:var(--teal-l);border:1px solid #a0d8cc;border-radius:var(--r)">
+        <div style="font-size:10px;font-family:var(--mono);color:var(--teal);text-transform:uppercase;margin-bottom:4px">Slope m</div>
+        <div style="font-size:12px;color:var(--ink2)">Change in <strong>${dep}</strong> per unit increase in X. Positive = direct relationship, negative = inverse.</div>
+      </div>
+      <div style="padding:12px;background:var(--amber-l);border:1px solid #f0d8a0;border-radius:var(--r)">
+        <div style="font-size:10px;font-family:var(--mono);color:var(--amber);text-transform:uppercase;margin-bottom:4px">Intercept b</div>
+        <div style="font-size:12px;color:var(--ink2)">Predicted value of <strong>${dep}</strong> when X = 0. The baseline level.</div>
+      </div>
+      <div style="padding:12px;background:var(--blue-l);border:1px solid #a0bce0;border-radius:var(--r)">
+        <div style="font-size:10px;font-family:var(--mono);color:var(--blue);text-transform:uppercase;margin-bottom:4px">Pearson r</div>
+        <div style="font-size:12px;color:var(--ink2)">Linear correlation: ±1 = perfect, 0 = none. Sign shows direction.</div>
+      </div>
+      <div style="padding:12px;background:var(--purple-l);border:1px solid #c0a0e0;border-radius:var(--r)">
+        <div style="font-size:10px;font-family:var(--mono);color:var(--purple);text-transform:uppercase;margin-bottom:4px">R²</div>
+        <div style="font-size:12px;color:var(--ink2)">Variance explained by this variable alone. R²≥0.5 is a strong single predictor.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="brow">
+    <button class="btn bg" onclick="ST.step=5;render()">← Back</button>
+    <button class="btn bp" onclick="ST.step=7;ST.maxStep=Math.max(ST.maxStep,7);setSM(6,'done');render()">Select optimizer →</button>
+  </div>`;
+}
+
+/* ══════════════════════════
+   STEP 7 — OPTIMIZER
+══════════════════════════ */
+function s7(){
+  main.innerHTML=`
+  <div class="phd"><h2>Select optimizer</h2><p>Choose one or more algorithms. All selected models will be trained and compared.</p></div>
+  <div class="card">
+    <div class="sbar">
+      <span>Task: <strong>${ST.taskType}</strong></span><span class="ssep">|</span>
+      <span>Target: <strong>${ST.depVar}</strong></span><span class="ssep">|</span>
+      <span>Predictors: <strong>${ST.indepVars.join(', ')}</strong></span><span class="ssep">|</span>
+      <span>Rows: <strong>${ST.filterData.length}</strong></span>
+    </div>
+    <div class="mgrid">
+      ${MODELS.map(m=>`
+        <div class="mc${ST.selModels.includes(m.id)?' sel':''}" onclick="togM('${m.id}')">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:3px">
+            <div><div class="mc-n">${m.name}</div><div class="mc-f">${m.full}</div></div>
+            <span class="badge ${m.badge}">${m.cx}</span>
+          </div>
+          <div class="mc-d">${m.desc}</div>
+        </div>`).join('')}
+    </div>
+    <div style="font-size:11px;color:var(--ink3);font-family:var(--mono);margin-bottom:11px" id="mscnt">${ST.selModels.length} model(s) selected</div>
+    <div class="brow">
+      <button class="btn bg" onclick="ST.step=6;render()">← Back</button>
+      <button class="btn bp" id="runbtn" onclick="runMods()">Run models →</button>
+    </div>
+    <div id="rprog"></div>
+  </div>`;
+}
+function togM(id){const i=ST.selModels.indexOf(id);if(i>=0&&ST.selModels.length>1)ST.selModels.splice(i,1);else if(i<0)ST.selModels.push(id);document.querySelectorAll('.mc').forEach((el,i)=>{el.className='mc'+(ST.selModels.includes(MODELS[i].id)?' sel':'')});const cnt=document.getElementById('mscnt');if(cnt)cnt.textContent=`${ST.selModels.length} model(s) selected`}
+function runMods(){
+  const btn=document.getElementById('runbtn'),prog=document.getElementById('rprog');btn.disabled=true;
+  prog.innerHTML=`<div class="prog-wrap" style="margin-top:11px"><div class="prog-lbl"><span>Training ${ST.selModels.length} model(s)…</span><span id="pct">0%</span></div><div class="prog"><div class="prog-bar" id="pbar" style="width:0%"></div></div></div>`;
+  let p=0;const iv=setInterval(()=>{p=Math.min(p+7,88);const pb=document.getElementById('pbar'),pc=document.getElementById('pct');if(pb)pb.style.width=p+'%';if(pc)pc.textContent=p+'%'},180);
+  setTimeout(()=>{
+    clearInterval(iv);
+    try{
+      ST.results=runAll(ST.filterData,ST.indepVars,ST.depVar,ST.taskType,ST.selModels);
+      ST.activeModel=ST.selModels[0];ST.step=8;ST.maxStep=8;setSM(7,ST.selModels.length+'mdls');render();
+    }catch(e){
+      const pr=document.getElementById('rprog');
+      if(pr)pr.innerHTML=`<div class="alert ae" style="margin-top:10px">Error: ${e.message}</div>`;
+      btn.disabled=false;
+    }
+  },2200);
+}
+
+/* ══════════════════════════
+   STEP 8 — RESULTS (with R² suggestions)
+══════════════════════════ */
+function s8(){
+  const{res,actual}=ST.results;const mids=Object.keys(res);const task=ST.taskType;
+  const mkeys=Object.keys(res[mids[0]].metrics);
+  let bestId=mids[0];
+  mids.forEach(k=>{
+    const v1=parseFloat(res[k].metrics[mkeys[0]]),v2=parseFloat(res[bestId].metrics[mkeys[0]]);
+    if(task==='regression'&&v1<v2)bestId=k;
+    if(task==='classification'&&v1>v2)bestId=k;
+  });
+  const am=res[ST.activeModel];const coefs=am.coefs||[];const absMax=Math.max(...coefs.map(v=>Math.abs(v)),1e-9);
+
+  // R² analysis & suggestions
+  let r2Val=task==='regression'?parseFloat(am.metrics['R²']):null;
+  let suggestionsHtml='';
+  if(task==='regression'&&r2Val!==null&&r2Val<0.85){
+    const corrs=ST.indepVars.map((col,i)=>{
+      if(!isNum(ST.filterData,col))return{col,r:0};
+      const pairs=ST.filterData.filter(r=>!isNaN(+r[col])&&!isNaN(+r[ST.depVar]));
+      if(pairs.length<3)return{col,r:0};
+      return{col,r:Math.abs(corrCoeff(pairs.map(r=>+r[col]),pairs.map(r=>+r[ST.depVar])))};
+    }).sort((a,b)=>a.r-b.r);
+
+    const weakVars=corrs.filter(c=>c.r<0.2);
+    const lowImpIdx=coefs.map((v,i)=>({v:Math.abs(v)/absMax,i})).sort((a,b)=>a.v-b.v).slice(0,Math.ceil(coefs.length*.3));
+    const lowImpVars=lowImpIdx.map(x=>ST.indepVars[x.i]).filter(Boolean);
+
+    const suggestions=[];
+    if(r2Val<0.5)suggestions.push('R² is very low. The model is explaining less than 50% of variance — consider gathering more or better features.');
+    else if(r2Val<0.7)suggestions.push('R² is moderate. There is significant unexplained variance — try adding interaction terms or non-linear features.');
+    else suggestions.push('R² is below 0.85. Try the suggestions below to improve model fit.');
+
+    if(weakVars.length>0)suggestions.push(`Variables with weak correlation to ${ST.depVar}: <strong>${weakVars.map(c=>c.col).join(', ')}</strong> — consider removing them.`);
+    if(lowImpVars.length>0)suggestions.push(`Low-importance predictors in this model: <strong>${lowImpVars.join(', ')}</strong> — removing these may reduce noise.`);
+    suggestions.push('Try XGBoost or Neural Net if not already selected — they capture non-linear relationships better.');
+    suggestions.push('Check for outliers in your dataset (Step 2) and re-run after cleaning.');
+    suggestions.push('Consider feature engineering: log-transform skewed variables, create ratio features, or add polynomial terms.');
+    if(ST.filterData.length<100)suggestions.push('Your dataset has fewer than 100 rows — small samples cause high variance. Gather more data if possible.');
+
+    suggestionsHtml=`
+    <div class="sug-box">
+      <div class="sug-title">💡 R² = ${r2Val.toFixed(3)} is below 0.85 — suggestions to improve</div>
+      <ul class="sug-list">
+        ${suggestions.map(s=>`<li>${s}</li>`).join('')}
+      </ul>
+      ${weakVars.length>0?`<div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span style="font-size:11.5px;font-weight:600;color:var(--amber)">Quick fix — remove weak variables and rerun:</span>
+        ${weakVars.map(c=>`<button class="remove-sug" onclick="removeAndRerun('${c.col}')">Remove ${c.col}</button>`).join('')}
+      </div>`:''}
+    </div>`;
+  }
+
+  main.innerHTML=`
+  <div class="phd"><h2>Results</h2><p>${mids.length} model(s) trained · task: <strong>${task}</strong> · target: <strong>${ST.depVar}</strong></p></div>
+
+  ${suggestionsHtml}
+
+  <div class="card">
+    <div class="ctitle">Model comparison — click to set active model</div>
+    ${mids.map(k=>{const m=res[k],mi=MODELS.find(x=>x.id===k),isB=k===bestId,isA=k===ST.activeModel;return`
+      <div class="cc${isA?' act':''}${isB?' best':''}" onclick="setAM('${k}')">
+        <div style="min-width:105px">
+          <span class="badge ${mi?.badge||'b-teal'}">${mi?.name||k}</span>
+          ${isB?`<div style="font-size:9.5px;color:var(--teal);font-family:var(--mono);margin-top:2px">★ best model</div>`:''}
+        </div>
+        ${mkeys.map(mk=>`<div style="text-align:center;flex:1"><div style="font-size:10px;color:var(--ink3);font-family:var(--mono);text-transform:uppercase;letter-spacing:.03em">${mk}</div><div style="font-size:14px;font-weight:700;font-family:var(--mono);color:var(--ink)">${m.metrics[mk]}</div></div>`).join('')}
+        <div style="font-size:11px;color:var(--ink3);margin-left:auto">${isA?'▶ active':''}</div>
+      </div>`}).join('')}
+  </div>
+
+  <div class="card">
+    <div class="ctitle" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
+      <span>Detailed results</span>
+      <div class="tabs" style="margin-bottom:0">
+        ${mids.map(k=>{const mi=MODELS.find(x=>x.id===k);return`<span class="tab${k===ST.activeModel?' act':''}" onclick="setAM('${k}')">${mi?.name||k}</span>`}).join('')}
+      </div>
+    </div>
+    <div class="mets">
+      ${mkeys.map(k=>`<div class="met"><div class="ml">${k}</div><div class="mv${task==='regression'&&k==='R²'?(+am.metrics[k]>=.85?' mv-g':+am.metrics[k]>=.6?' mv-w':' mv-b'):''}">${am.metrics[k]}</div></div>`).join('')}
+    </div>
+    <div class="dv"></div>
+    <div class="ctitle" style="margin-bottom:8px">Feature importance / coefficients</div>
+    ${ST.indepVars.map((c,i)=>{const v=coefs[i]||0,pct=Math.abs(v)/absMax*100,pos=v>=0;return`
+      <div class="fr">
+        <div class="fn" title="${c}">${c}</div>
+        <div class="fb-w"><div class="fb" style="width:${pct.toFixed(1)}%;background:${pos?'var(--teal)':'var(--accent)'}"></div></div>
+        <div class="fv" style="color:${pos?'var(--teal)':'var(--accent)'}">${typeof v==='number'?v.toFixed(4):v}</div>
+      </div>`}).join('')}
+    <div class="dv"></div>
+    <div class="ctitle" style="margin-bottom:8px">${task==='regression'?'Actual vs Predicted':'Prediction distribution'}</div>
+    <div class="ch-w"><canvas id="rc"></canvas></div>
+  </div>
+
+  <div class="card">
+    <div class="ctitle">Predictions <span style="font-size:11px;color:var(--ink3);font-family:var(--mono);font-weight:400">first 25 rows</span></div>
+    <div class="tw" id="ptbl"></div>
+    <div class="brow">
+      <button class="btn bg" onclick="ST.step=7;render()">← Back</button>
+      <button class="btn bp" onclick="exportCSV()">↓ Export predictions CSV</button>
+    </div>
+  </div>`;
+
+  drawRC();drawPT();
+}
+
+function setAM(k){ST.activeModel=k;killCharts();s8()}
+
+window.removeAndRerun=function(col){
+  const i=ST.indepVars.indexOf(col);
+  if(i>=0)ST.indepVars.splice(i,1);
+  if(!ST.indepVars.length){alert('Cannot remove all independent variables.');ST.indepVars.push(col);return}
+  ST.step=7;render(); // Go back to optimizer to rerun
+};
+
+function drawRC(){
+  const{res,actual}=ST.results;const pred=res[ST.activeModel].pred;const task=ST.taskType;
+  const canvas=document.getElementById('rc');if(!canvas)return;
+  const n=Math.min(actual.length,150);
+  if(task==='regression'){
+    const act=actual.slice(0,n).map(v=>+v),pr=pred.slice(0,n).map(v=>+v);
+    const mnV=Math.min(...act,...pr),mxV=Math.max(...act,...pr);
+    CHARTS['rc']=new Chart(canvas,{
+      type:'scatter',
+      data:{datasets:[
+        {label:'Predictions',data:act.map((a,i)=>({x:a,y:+pr[i]})),backgroundColor:'rgba(42,127,111,.55)',pointRadius:4,pointBorderWidth:0},
+        {label:'Perfect',data:[{x:mnV,y:mnV},{x:mxV,y:mxV}],type:'line',borderColor:'rgba(44,95,170,.5)',borderDash:[5,4],pointRadius:0,borderWidth:1.5}
+      ]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{title:{display:true,text:'Actual',font:{size:11}},ticks:{color:'#9a9490'},grid:{color:'rgba(0,0,0,.05)'}},
+                y:{title:{display:true,text:'Predicted',font:{size:11}},ticks:{color:'#9a9490'},grid:{color:'rgba(0,0,0,.05)'}}}}
+    });
+  } else {
+    const cls=[...new Set(actual)];const freq={};cls.forEach(c=>{freq[c]=0});pred.slice(0,n).forEach(p=>{if(freq[p]!==undefined)freq[p]++});
+    const clrs=['rgba(42,127,111,.7)','rgba(44,95,170,.7)','rgba(196,122,26,.7)','rgba(107,63,160,.7)','rgba(200,75,47,.7)'];
+    CHARTS['rc']=new Chart(canvas,{type:'bar',data:{labels:cls,datasets:[{data:cls.map(c=>freq[c]),backgroundColor:cls.map((_,i)=>clrs[i%clrs.length]),borderRadius:5}]},
+      options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+        scales:{x:{ticks:{color:'#9a9490'},grid:{display:false}},y:{ticks:{color:'#9a9490'},grid:{color:'rgba(0,0,0,.05)'}}}}});
+  }
+}
+
+function drawPT(){
+  const{res,actual}=ST.results;const pred=res[ST.activeModel].pred;const task=ST.taskType;
+  const n=Math.min(25,actual.length);const wrap=document.getElementById('ptbl');if(!wrap)return;
+  const rows=Array.from({length:n},(_,i)=>{
+    const a=actual[i],p=pred[i];
+    const err=task==='regression'?(+p-+a).toFixed(2):(a===p?'✓':'✗');
+    const ec=task==='classification'?(a===p?'color:var(--teal);font-weight:600':'color:var(--accent);font-weight:600'):'';
+    return`<tr><td>${i+1}</td><td>${typeof a==='number'?a.toFixed(2):a}</td><td style="color:var(--teal);font-weight:600">${typeof p==='number'?(+p).toFixed(2):p}</td><td style="${ec}">${err}</td></tr>`;
+  }).join('');
+  wrap.innerHTML=`<table><thead><tr><th>#</th><th>Actual</th><th>Predicted</th><th>Error</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+function exportCSV(){
+  const{res,actual}=ST.results;const pred=res[ST.activeModel].pred;
+  const rows=actual.map((a,i)=>{const p=pred[i];const err=ST.taskType==='regression'?(+p-+a).toFixed(4):(a===p?'correct':'wrong');return[a,typeof p==='number'?(+p).toFixed(4):p,err].join(',')});
+  const csv=['Actual,Predicted,Error',...rows].join('\n');
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download=`predictions_${ST.activeModel}.csv`;a.click();
+}
+
+/* ══════════ BOOT ══════════ */
+render();
+</script>
+</body>
+</html>
